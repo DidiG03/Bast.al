@@ -1,7 +1,7 @@
 /**
  * The casino's sounds (the slot's and the roulette wheel's), made in the browser with Web Audio: no sound
  * files, so there's nothing to license or download. The one exception is a game's background music
- * (Candy Cascade's), a track loaded once and looped with `startMusic()`, and a game's own recorded effects
+ * (Sweet Bonanza 2500's), a track loaded once and looped with `startMusic()`, and a game's own recorded effects
  * (`sample()`). They play at the
  * phone's own volume (a page can't read or change it), and on an iPhone with
  * the silent switch on, the browser keeps them silent. Players can also turn
@@ -287,7 +287,7 @@ export const slotSound = {
     if (sound) void loadBuffer(sound.ctx, url);
   },
 
-  /** A recorded sound, played once (Candy Cascade's burst). Skipped if sound is off or it hasn't loaded. */
+  /** A recorded sound, played once (Sweet Bonanza 2500's burst). Skipped if sound is off or it hasn't loaded. */
   sample(url: string, volume = 0.9) {
     const sound = ready();
     if (!sound) return;
@@ -305,6 +305,52 @@ export const slotSound = {
         // A sound the browser won't start is skipped; the round goes on.
       }
     });
+  },
+
+  /**
+   * A recorded sound that can be cut short: plays it once and returns a stop that fades it out at once.
+   * A stop before it has loaded means it never starts.
+   */
+  startSample(url: string, volume = 0.9): () => void {
+    let stopped = false;
+    let playing: { source: AudioBufferSourceNode; gain: GainNode; ctx: AudioContext } | null = null;
+    const sound = ready();
+    if (sound) {
+      void loadBuffer(sound.ctx, url).then((buffer) => {
+        const now = ready();
+        if (stopped || !buffer || !now) return;
+        try {
+          const source = now.ctx.createBufferSource();
+          source.buffer = buffer;
+          const gain = now.ctx.createGain();
+          gain.gain.value = volume;
+          source.connect(gain).connect(now.out);
+          source.start();
+          playing = { source, gain, ctx: now.ctx };
+          source.onended = () => {
+            playing = null;
+          };
+        } catch {
+          // A sound the browser won't start is skipped; the round goes on.
+        }
+      });
+    }
+    return () => {
+      stopped = true;
+      const current = playing;
+      playing = null;
+      if (!current) return;
+      try {
+        // A quick fade, so it doesn't stop with a click.
+        const at = current.ctx.currentTime;
+        current.gain.gain.cancelScheduledValues(at);
+        current.gain.gain.setValueAtTime(current.gain.gain.value, at);
+        current.gain.gain.linearRampToValueAtTime(0, at + 0.06);
+        current.source.stop(at + 0.08);
+      } catch {
+        // Already over.
+      }
+    };
   },
 
   /** Stops the background music: the game is closing. */

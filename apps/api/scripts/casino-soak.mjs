@@ -219,9 +219,9 @@ async function main() {
   await run("Coin Flip", ["COIN_FLIP"], ROUNDS, () => coin.flip(player, pick(STAKES), pick(["HEADS", "TAILS"])));
   await run("Scratch", ["SCRATCH"], ROUNDS, () => scratch.buy(player, pick(STAKES)));
   await run("Money Wheel", ["WHEEL"], ROUNDS, () => games.wheelSpin(player, pick(STAKES), pick(["LOW", "MEDIUM", "HIGH"])));
-  await run("Candy Cascade", ["CANDY"], ROUNDS, () => games.candySpin(player, pick(STAKES)));
+  await run("Sweet Bonanza 2500", ["CANDY"], ROUNDS, () => games.candySpin(player, pick(STAKES)));
   // The Special Bet, and free spins bought (at bets up to 500): a tenth as many rounds, they cost more.
-  await run("Candy Cascade (special bets and bought)", ["CANDY"], Math.ceil(ROUNDS / 10), () => games.candySpin(player, pick([50, 100, 250, 500]), pick(["ANTE1", "ANTE2", "SPINS1", "SPINS2", "BUY", "SUPER1", "SUPER2"])));
+  await run("Sweet Bonanza 2500 (special bets and bought)", ["CANDY"], Math.ceil(ROUNDS / 10), () => games.candySpin(player, pick([50, 100, 250, 500]), pick(["ANTE1", "ANTE2", "SPINS1", "SPINS2", "BUY", "SUPER1", "SUPER2"])));
   await run("Baccarat", ["BACCARAT"], ROUNDS, () => games.baccaratDeal(player, pick(STAKES), pick(["PLAYER", "BANKER", "TIE"])));
 
   await run("Hi-Lo", ["HILO"], ROUNDS, async () => {

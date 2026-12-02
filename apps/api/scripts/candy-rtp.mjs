@@ -1,4 +1,4 @@
-// Candy Cascade's payout rate, by simulation: `node scripts/candy-rtp.mjs [rounds] [seed]`
+// Sweet Bonanza 2500's payout rate, by simulation: `node scripts/candy-rtp.mjs [rounds] [seed]`
 // after `nest build` (it plays the rules in dist/casino/candy.js, exactly as the API does).
 // Each round is a paid spin with every free spin it gives. Prints the payout rate with its
 // standard error, how much of it the free spins make, how often they come, and the biggest win.

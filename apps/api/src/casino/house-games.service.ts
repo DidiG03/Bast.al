@@ -4,12 +4,13 @@ import * as Baccarat from "./baccarat";
 import * as Candy from "./candy";
 import * as Crash from "./crash";
 import * as Hilo from "./hilo";
+import * as Reef from "./reef";
 import { HouseService } from "./house.service";
 import * as Tower from "./tower";
 import * as Wheel from "./wheel";
 
 /**
- * Money Wheel, Baccarat, Hi-Lo, Tower, Crash and Candy Cascade: each game's rules (in its
+ * Money Wheel, Baccarat, Hi-Lo, Tower, Crash and Sweet Bonanza 2500: each game's rules (in its
  * own file) on the shared money side (HouseService). Every request returns the
  * new balance, so the page never has to guess it.
  */
@@ -42,7 +43,7 @@ export class HouseGamesService {
     return { id: result.id, balance: result.balance, risk, segment: spun.segment, multiplier: spun.multiplier / 100, bet, win: Wheel.winCents(Math.round(bet * 100), spun.multiplier) / 100 };
   }
 
-  // ——— Candy Cascade ———
+  // ——— Sweet Bonanza 2500 ———
 
   async candyState(actor: Actor) {
     const basics = await this.house.basics(actor, "candy", Candy.BETS);
@@ -118,6 +119,56 @@ export class HouseGamesService {
     );
     const played = round as unknown as Candy.Round;
     return { id: result.id, balance: result.balance, bet, mode: how, cost: result.stake, win: Candy.winCents(Math.round(bet * 100), played.win) / 100, round: Candy.record(played) };
+  }
+
+  // ——— Great Blue TM ———
+
+  async reefState(actor: Actor) {
+    const basics = await this.house.basics(actor, "reef", Reef.BETS);
+    return {
+      ...basics,
+      // The history only needs each round's headline: what it won and on how many lines (no free spins or bonus: every
+      // spin pays from its lines alone). Rounds from before lines could be picked played all 25.
+      recent: basics.recent.map((row) => {
+        const round = row.round as { win?: number; capped?: boolean; lines?: number } | null;
+        return { ...row, round: round ? { game: "reef" as const, win: round.win ?? 0, capped: round.capped ?? false, lines: round.lines ?? Reef.LINES } : null };
+      }),
+      game: {
+        name: Reef.GAME_NAME,
+        bets: Reef.BETS,
+        reels: Reef.REELS,
+        rows: Reef.ROWS,
+        lines: Reef.LINES,
+        symbols: Reef.SYMBOLS,
+        lineShapes: Reef.LINE_SHAPES,
+        /** In line bets (a 25th of the bet on all lines): [2, 3, 4, 5] of a kind; 0 doesn't pay. */
+        linePays: Reef.LINE_PAYS,
+        maxWin: Reef.MAX_WIN,
+        payoutRate: Reef.PAYOUT_RATE,
+      },
+    };
+  }
+
+  /**
+   * A paid spin on the first `lines` lines, settled at once; the page plays it back from what this returns. `bet` is
+   * the bet on all 25 lines (one of Reef.BETS, so the limits read it as always); the spin costs `lines` 25ths of it.
+   */
+  async reefSpin(actor: Actor, bet: number, lines: number = Reef.LINES) {
+    if (!Reef.isLines(lines)) throw new BadRequestException(`Play 1 to ${Reef.LINES} lines.`);
+    let round: Reef.Round | null = null;
+    const result = await this.house.instant(
+      actor,
+      "reef",
+      bet,
+      Reef.BETS,
+      (betCents, draw) => {
+        round = Reef.play(draw, lines);
+        return { payoutCents: Reef.winCents(betCents, round.win), record: { ...Reef.record(round, lines), bet } };
+      },
+      lines === Reef.LINES ? undefined : (betCents) => Reef.costCents(betCents, lines),
+    );
+    const played = round as unknown as Reef.Round;
+    return { id: result.id, balance: result.balance, bet, lines, cost: result.stake, win: Reef.winCents(Math.round(bet * 100), played.win) / 100, round: Reef.record(played, lines) };
   }
 
   // ——— Baccarat ———

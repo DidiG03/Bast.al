@@ -30,6 +30,7 @@ const GAME_OF_KIND: Record<string, string> = {
   TOWER: "tower",
   CRASH: "crash",
   CANDY: "candy",
+  REEF: "reef",
 };
 
 function round(value: number): number {

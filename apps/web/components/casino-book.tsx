@@ -7,13 +7,13 @@ import { bookSymbolImage, drawBookSymbol, loadBookArt, prepareBookImages } from 
 import { BookMarquee } from "./book-marquee";
 import { BookColumn, BookTempleDefs, BookWall, ReelBackdrop, useHallLayout } from "./book-temple";
 import { LastSpins } from "./casino-last-spins";
-import { GamblePanel, countUpTime, overview, useCountUp } from "./casino-slot";
+import { CountedWin, GamblePanel, countUpTime, overview } from "./casino-slot";
 import { useI18n, type I18n } from "./i18n-provider";
 import { LoadingSpinner, PageLoading } from "./loading-spinner";
 import { useChipBalance } from "./balance-chip";
 import { useDismiss } from "./use-dismiss";
 import { useRealtime } from "./realtime-provider";
-import { SlotReels, type ReelWin, type SlotReelsHandle } from "./slot-reels";
+import { REEL_SPIN_SOUND, SlotReels, type ReelWin, type SlotReelsHandle } from "./slot-reels";
 import { slotSound } from "./slot-sounds";
 import { useToast } from "./toaster";
 import { FullScreenIcon, RotatePhoneIcon, useFullScreen, usePrefersReducedMotion } from "./use-full-screen";
@@ -220,7 +220,6 @@ export function BookGame() {
   /** Double or nothing waits until each winning line has been shown once. */
   const [gambleShown, setGambleShown] = useState(true);
   const [autoStopAt, setAutoStopAt] = useState(0);
-  const countedWin = useCountUp(lastWin?.amount ?? 0, instant);
   const [soundOn, setSoundOn] = useState(true);
   useEffect(() => setSoundOn(slotSound.on), []);
   const { ref: cabinet, mode: fullScreen, toggle: toggleFullScreen } = useFullScreen<HTMLElement>();
@@ -353,7 +352,7 @@ export function BookGame() {
       if (!result.free && auto && auto.stopAt > 0 && result.win >= result.spin.bet * auto.stopAt) setAuto(null);
     } catch (err) {
       if (landing) {
-        reels.current?.land(grid);
+        reels.current?.land(grid, true);
         await landing.catch(() => undefined);
       }
       setAuto(null);
@@ -520,7 +519,7 @@ export function BookGame() {
         ? t("Win {amount}", { amount: formatMoney(card.win) })
         : t("Better luck next time")
       : lastWin
-        ? t("Win {amount}", { amount: formatMoney(countedWin) })
+        ? <CountedWin amount={lastWin.amount} instant={instant} format={(amount) => t("Win {amount}", { amount })} />
         : missed && !playingFree && !tooBig(bet)
           ? t("No win this spin")
           : playingFree
@@ -609,7 +608,7 @@ export function BookGame() {
                   {lastWin?.big && !overlay ? (
                     <div className="casino-big-win" role="status">
                       <span>{t("Big win!")}</span>
-                      <strong>{formatMoney(countedWin)}</strong>
+                      <strong><CountedWin amount={lastWin.amount} instant={instant} /></strong>
                     </div>
                   ) : null}
                   {plainGrid ? (
@@ -624,6 +623,7 @@ export function BookGame() {
                       draw={drawBookSymbol}
                       instant={instant}
                       pace="classic"
+                      spinSound={REEL_SPIN_SOUND}
                       onReady={() => setReelsReady(true)}
                       onFailed={() => setPlainGrid(true)}
                     />

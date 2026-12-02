@@ -876,8 +876,8 @@ export type CasinoFreeSpins = { remaining: number; bet: number };
 /** The Player's Casino: whether they can play (`closed` says why not), the rules, and where they stand. */
 /** Every Casino game, by the key its switches use (the API's CASINO_GAMES). */
 export type CasinoGame = "slot" | "book" | "roulette" | "blackjack" | "penalty" | "mines" | "plinko" | "dice" | "keno" | "coinflip" | "scratch" | HouseGameKey;
-/** Crash, Baccarat, Hi-Lo, Money Wheel, Tower and Candy Cascade. */
-export type HouseGameKey = "crash" | "baccarat" | "hilo" | "wheel" | "tower" | "candy";
+/** Crash, Baccarat, Hi-Lo, Money Wheel, Tower and Sweet Bonanza 2500. */
+export type HouseGameKey = "crash" | "baccarat" | "hilo" | "wheel" | "tower" | "candy" | "reef";
 
 export type CasinoState = {
   /** Why the slot can't be played (the Casino's reason, or the slot being off), or null. */
@@ -1507,7 +1507,7 @@ export type WheelRecord = { game: "wheel"; risk: WheelRisk; segment: number; mul
 export type WheelState = HouseBasics<WheelRecord> & { game: { name: string; bets: number[]; risks: WheelRisk[]; wheels: Record<WheelRisk, number[]> } };
 export type WheelSpin = { id: string; balance: number; risk: WheelRisk; segment: number; multiplier: number; bet: number; win: number };
 
-/** Candy Cascade's candies, as the API names them; "X5" and so on are multiplier candies. */
+/** Sweet Bonanza 2500's candies, as the API names them; "X5" and so on are multiplier candies. */
 export type CandyPaying = "HEART" | "STAR" | "MOON" | "GEM" | "ORANGE" | "LEMON" | "MINT" | "GRAPE" | "PEACH";
 export type CandyCell = CandyPaying | "LOLLIPOP" | `X${number}`;
 /** A board is 30 candies, column by column, top to bottom: (column, row) is at column * rows + row. */
@@ -1561,6 +1561,37 @@ export type CandyState = HouseBasics<CandyRecord> & {
 };
 /** `cost`: what the round cost (the bet, or more for the Special Bet and bought free spins). */
 export type CandySpinResult = { id: string; balance: number; bet: number; mode?: CandyMode; cost?: number; win: number; round: CandyRound };
+
+/** Great Blue TM's symbols, as the API names them: MANTA is drawn as the orca, OCTOPUS as the shark, CRAB as the starfish, SHELL as the pearl shell. */
+export type ReefSymbol = "MANTA" | "TURTLE" | "SHELL" | "OCTOPUS" | "CRAB" | "ACE" | "QUEEN" | "TEN" | "NINE";
+/** A round's one spin; wins are in times the bet. */
+export type ReefSpinPlay = {
+  grid: ReefSymbol[][];
+  stops: number[];
+  lines: Array<{ line: number; symbol: ReefSymbol; count: number; win: number }>;
+  win: number;
+};
+/** `lines`: how many lines the round played, from the first (older rounds played all 25 and don't say). */
+export type ReefRound = { win: number; capped: boolean; lines?: number; spins: ReefSpinPlay[] };
+/** A past round's headline: its win (in times the bet on all lines) and how many lines it played. Great Blue TM has no free spins or bonus. */
+export type ReefRecord = { game: "reef"; win: number; capped: boolean; lines: number };
+export type ReefState = HouseBasics<ReefRecord> & {
+  game: {
+    name: string;
+    bets: number[];
+    reels: number;
+    rows: number;
+    lines: number;
+    symbols: ReefSymbol[];
+    lineShapes: number[][];
+    /** In line bets: [2, 3, 4, 5] of a kind. */
+    linePays: Record<ReefSymbol, [number, number, number, number]>;
+    maxWin: number;
+    payoutRate: number;
+  };
+};
+/** `bet` is the bet on all the lines; `cost` what this spin cost, `lines` of them at a line bet each. */
+export type ReefSpinResult = { id: string; balance: number; bet: number; lines: number; cost: number; win: number; round: ReefRound };
 
 export type BaccaratSide = "PLAYER" | "BANKER" | "TIE";
 export type BaccaratHand = { player: PlayingCard[]; banker: PlayingCard[]; playerTotal: number; bankerTotal: number; winner: BaccaratSide };

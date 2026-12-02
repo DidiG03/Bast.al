@@ -2,16 +2,20 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { CANDY_NAMES, CandyIcon } from "./candy-symbols";
+import { CANDY_NAMES, CandyIcon, candyArt } from "./candy-symbols";
 import { HouseHistory, HousePage, RulesSheet, useHouseGame } from "./house-game";
 import { useI18n } from "./i18n-provider";
 import { PageLoading } from "./loading-spinner";
 import { slotSound } from "./slot-sounds";
 
-/** Candy Cascade's background music, looped while the game is open. */
+/** Sweet Bonanza 2500's background music, looped while the game is open. */
 const MUSIC = "/casino/candy/music.m4a";
 /** The sound of a winning combination bursting. */
 const BURST_SOUND = "/casino/candy/burst.m4a";
+/** The sound of candies landing: once as a new board drops in, and once as the gaps fill after a win. */
+const LAND_SOUND = "/casino/candy/land.m4a";
+/** The "You have won … free spins" card; the number goes on its pink bar. */
+const FREE_SPINS_CARD = "/casino/candy/free-spins-card.webp";
 import { useCasinoSession } from "./use-casino-session";
 import { FullScreenIcon, useFullScreen } from "./use-full-screen";
 import type { CandyCell, CandyMode, CandyPaying, CandyRecord, CandySpinResult, CandyState, CandyStep } from "../lib/api";
@@ -116,7 +120,7 @@ function fall(column: number, from: number, to: number) {
     { transform: place(column, to - 0.04, " scale(0.98, 1.03)"), offset: landed + (1 - landed) * 0.45, easing: "ease-in-out" },
     { transform: place(column, to), offset: 1 },
   ];
-  return { keyframes, duration };
+  return { keyframes, duration, fallMs };
 }
 
 const quietBoard = (): CandyCell[] => Array.from({ length: COLUMNS * ROWS }, (_, i) => (["PEACH", "GRAPE", "MINT", "LEMON", "ORANGE", "GEM", "MOON", "STAR", "HEART"] as CandyCell[])[(i * 7) % 9]);
@@ -155,6 +159,105 @@ const COINS = Array.from({ length: 26 }, (_, i) => ({
   spin: i % 2 ? 1 : -1,
 }));
 
+/** A star's outline: `points` tips, `outer` and `inner` radii, centred on (cx, cy). */
+function starPath(cx: number, cy: number, outer: number, inner: number, points = 5): string {
+  const corners = Array.from({ length: points * 2 }, (_, i) => {
+    const radius = i % 2 === 0 ? outer : inner;
+    const angle = -Math.PI / 2 + (i * Math.PI) / points;
+    return `${(cx + radius * Math.cos(angle)).toFixed(2)},${(cy + radius * Math.sin(angle)).toFixed(2)}`;
+  });
+  return `M${corners.join("L")}Z`;
+}
+
+/** The big win's letters: each one the next of these candy colours. */
+const LETTER_COLOURS = ["#ff6fbf", "#2ad4ff", "#b8ec2c", "#ff4766", "#c77dff", "#ffb22e"];
+
+/** Little pink stars twinkling around a big win: where (% of the area), how big (rem), and when. */
+const SPARKLES = [
+  { x: 12, y: 30, size: 1.6, delay: 0 },
+  { x: 18, y: 46, size: 2.2, delay: 0.5 },
+  { x: 80, y: 24, size: 1.4, delay: 0.3 },
+  { x: 84, y: 42, size: 2.4, delay: 0.9 },
+  { x: 8, y: 66, size: 1.2, delay: 1.2 },
+  { x: 90, y: 68, size: 1.3, delay: 0.7 },
+  { x: 30, y: 14, size: 1, delay: 1.5 },
+  { x: 70, y: 12, size: 1.1, delay: 0.2 },
+];
+
+const GOLD_STAR = starPath(50, 53, 45, 25);
+const GOLD_STAR_SHINE = starPath(50, 53, 30, 17);
+
+/** A shiny gold star with a rounded, glossy look; the three over a big win pop in one after another. */
+function GoldStar() {
+  return (
+    <svg viewBox="0 0 100 100" className="candy-gold-star">
+      <path d={GOLD_STAR} fill="url(#candy-star-gold)" stroke="#e07a00" strokeWidth="9" strokeLinejoin="round" paintOrder="stroke" />
+      <path d={GOLD_STAR_SHINE} fill="url(#candy-star-shine)" opacity="0.85" />
+      <ellipse cx="38" cy="36" rx="8" ry="5" fill="#fff" opacity="0.7" transform="rotate(-30 38 36)" />
+    </svg>
+  );
+}
+
+/** Candy splashing off an end of the amount's bar: a blob with arms and loose drops. */
+function Splash({ side }: { side: "left" | "right" }) {
+  return (
+    <svg viewBox="0 0 80 90" className={`candy-big-splash is-${side}`} aria-hidden="true">
+      <g fill="url(#candy-splash-pink)">
+        <ellipse cx="62" cy="45" rx="22" ry="30" />
+        <ellipse cx="34" cy="26" rx="22" ry="8" transform="rotate(-28 34 26)" />
+        <ellipse cx="30" cy="48" rx="24" ry="7" />
+        <ellipse cx="36" cy="68" rx="20" ry="7" transform="rotate(26 36 68)" />
+        <circle cx="10" cy="14" r="6" />
+        <circle cx="6" cy="44" r="5" />
+        <circle cx="12" cy="80" r="6" />
+        <circle cx="22" cy="6" r="3.5" />
+      </g>
+      <ellipse cx="58" cy="30" rx="10" ry="5" fill="#fff" opacity="0.45" />
+    </svg>
+  );
+}
+
+/** The gradients the big win's stars and splashes are painted with, defined once. */
+function BigWinPaints() {
+  return (
+    <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
+      <defs>
+        <linearGradient id="candy-star-gold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff7a8" />
+          <stop offset="0.45" stopColor="#ffd21a" />
+          <stop offset="1" stopColor="#f28a00" />
+        </linearGradient>
+        <radialGradient id="candy-star-shine" cx="0.4" cy="0.35" r="0.7">
+          <stop offset="0" stopColor="#fffbe0" />
+          <stop offset="1" stopColor="#ffd84a" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="candy-splash-pink" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ff7fe0" />
+          <stop offset="0.55" stopColor="#f02cc0" />
+          <stop offset="1" stopColor="#b80f92" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
+/**
+ * The candies that fly out from behind the free spins card: which, where they end up (from the card's middle, in cqi:
+ * the card is 100 wide and 68 high), how far they turn, and when they set off. They stop peeking out past its edges.
+ */
+const CARD_CANDIES = [
+  { cell: "ORANGE", x: -44, y: -32, turn: -18, delay: 0 },
+  { cell: "MOON", x: -50, y: -4, turn: 14, delay: 0.08 },
+  { cell: "GRAPE", x: -50, y: 20, turn: -10, delay: 0.16 },
+  { cell: "STAR", x: -36, y: 34, turn: 12, delay: 0.24 },
+  { cell: "LEMON", x: -10, y: 35, turn: -16, delay: 0.32 },
+  { cell: "MINT", x: 18, y: 35, turn: 10, delay: 0.4 },
+  { cell: "LOLLIPOP", x: 42, y: 32, turn: 16, delay: 0.48 },
+  { cell: "PEACH", x: 50, y: 8, turn: -12, delay: 0.56 },
+  { cell: "GEM", x: 48, y: -22, turn: 18, delay: 0.64 },
+  { cell: "HEART", x: 28, y: -35, turn: -14, delay: 0.72 },
+] as const;
+
 /** The screens over the game: free spins won, what they won in all, and a big win. A press anywhere goes on. */
 function CandyCelebration({ screen, onPress }: { screen: Celebration; onPress: () => void }) {
   const { t } = useI18n();
@@ -162,6 +265,7 @@ function CandyCelebration({ screen, onPress }: { screen: Celebration; onPress: (
     <div className={`candy-celebrate is-${screen.kind}`} role="dialog" aria-modal="true" aria-live="assertive" onClick={onPress}>
       {screen.kind === "big" ? (
         <>
+          <BigWinPaints />
           <div className="candy-coins" aria-hidden="true">
             {COINS.map((coin, i) => (
               <span
@@ -172,26 +276,92 @@ function CandyCelebration({ screen, onPress }: { screen: Celebration; onPress: (
             ))}
           </div>
           <div className="candy-big">
+            <div className="candy-big-burst" aria-hidden="true" />
+            <div className="candy-big-sparkles" aria-hidden="true">
+              {SPARKLES.map((sparkle, i) => (
+                <svg key={i} viewBox="0 0 24 24" style={{ left: `${sparkle.x}%`, top: `${sparkle.y}%`, width: `${sparkle.size}rem`, animationDelay: `${sparkle.delay}s` }}>
+                  <path d={starPath(12, 12, 11, 5)} />
+                </svg>
+              ))}
+            </div>
+            <div className="candy-big-stars" aria-hidden="true">
+              <GoldStar />
+              <GoldStar />
+              <GoldStar />
+            </div>
             <h2 className="candy-big-title" aria-label={screen.title}>
-              {screen.title.split(" ").map((word, w, words) => {
-                // Each letter its own colour, counted across the whole title; words can wrap on a narrow screen.
-                const first = words.slice(0, w).join("").length;
-                return (
-                  <span key={w} className="candy-big-word" aria-hidden="true">
-                    {Array.from(word).map((letter, i) => (
-                      <span key={i} style={{ "--i": first + i } as CSSProperties}>
-                        {letter}
-                      </span>
-                    ))}
+              {/* The red sticker behind the letters, then the letters, each its own candy colour. Words wrap alike in both. */}
+              <span className="candy-big-plate" aria-hidden="true">
+                {screen.title.split(" ").map((word, w) => (
+                  <span key={w} className="candy-big-word">
+                    {word}
                   </span>
-                );
-              })}
+                ))}
+              </span>
+              <span className="candy-big-letters" aria-hidden="true">
+                {screen.title.split(" ").map((word, w, words) => {
+                  const first = words.slice(0, w).join("").length;
+                  return (
+                    <span key={w} className="candy-big-word">
+                      {Array.from(word).map((letter, i) => (
+                        <span key={i} style={{ "--candy": LETTER_COLOURS[(first + i) % LETTER_COLOURS.length] } as CSSProperties}>
+                          {letter}
+                        </span>
+                      ))}
+                    </span>
+                  );
+                })}
+              </span>
             </h2>
-            <p className="candy-splash">
-              <CountUp to={screen.amount} />
+            <p className="candy-big-amount">
+              <Splash side="left" />
+              <span className="candy-big-pill">
+                <CountUp to={screen.amount} />
+              </span>
+              <Splash side="right" />
             </p>
           </div>
         </>
+      ) : screen.kind === "free" ? (
+        // Free spins won: the card artwork, with the number of spins on its pink bar (and "Super" above, for super free spins).
+        <div className="candy-free-card">
+          <div className="candy-free-card-candies" aria-hidden="true">
+            {CARD_CANDIES.map((candy) => (
+              // Each one a shooting star: the candy, with a glowing tail behind it pointing back along its path.
+              <span
+                key={candy.cell}
+                className="candy-shot"
+                style={
+                  {
+                    "--x": `${candy.x}cqi`,
+                    "--y": `${candy.y}cqi`,
+                    "--turn": `${candy.turn}deg`,
+                    "--angle": `${(Math.atan2(candy.y, candy.x) * 180) / Math.PI}deg`,
+                    "--delay": `${0.3 + candy.delay}s`,
+                  } as CSSProperties
+                }
+              >
+                <span className="candy-shot-tail" />
+                <img src={candyArt(candy.cell)} alt="" draggable={false} />
+              </span>
+            ))}
+          </div>
+          <img src={FREE_SPINS_CARD} alt="" draggable={false} />
+          <span className="candy-free-card-congrats" aria-hidden="true">
+            {t("Congratulations")}
+          </span>
+          {screen.super ? (
+            <span className="candy-free-card-super" aria-hidden="true">
+              {t("Super")}
+            </span>
+          ) : null}
+          <span className="candy-free-card-count" aria-hidden="true">
+            {screen.count}
+          </span>
+          <p className="sr-only">
+            {t("Congratulations")}! {t("You have won")} {screen.count} {screen.super ? t("Super free spins") : t("Free spins")}. {t("Press anywhere to continue")}
+          </p>
+        </div>
       ) : (
         <div className="candy-congrats">
           <span className="candy-congrats-star is-a" aria-hidden="true">★</span>
@@ -200,14 +370,21 @@ function CandyCelebration({ screen, onPress }: { screen: Celebration; onPress: (
           <span className="candy-congrats-star is-d" aria-hidden="true">★</span>
           <h2>{t("Congratulations")}</h2>
           <p className="candy-congrats-line">{t("You have won")}</p>
-          <p className="candy-splash">{screen.kind === "free" ? screen.count : formatMoney(screen.amount)}</p>
-          <p className="candy-congrats-line">
-            {screen.kind === "free" ? (screen.super ? t("Super free spins") : t("Free spins")) : t("In {count} free spins", { count: screen.spins })}
-          </p>
+          <p className="candy-splash">{formatMoney(screen.amount)}</p>
+          <p className="candy-congrats-line">{t("In {count} free spins", { count: screen.spins })}</p>
           <p className="candy-congrats-press">{t("Press anywhere to continue")}</p>
         </div>
       )}
     </div>
+  );
+}
+
+/** +, − or ×, drawn rather than typed so it sits dead centre in its round button (a font's glyphs don't). */
+function Mark({ kind }: { kind: "plus" | "minus" | "close" }) {
+  return (
+    <svg className="candy-mark" viewBox="0 0 24 24" aria-hidden="true">
+      {kind === "close" ? <path d="M6 6l12 12M18 6L6 18" /> : <path d={kind === "plus" ? "M4 12h16M12 4v16" : "M4 12h16"} />}
+    </svg>
   );
 }
 
@@ -243,9 +420,9 @@ function SpecialStars({ count, gold = false }: { count: number; gold?: boolean }
   );
 }
 
-/** Candy Cascade for a Player: 8 or more of a candy anywhere pay, winners burst and new candies tumble in. */
+/** Sweet Bonanza 2500 for a Player: 8 or more of a candy anywhere pay, winners burst and new candies tumble in. */
 export function CandyGame() {
-  useCasinoSession("candy", "Candy Cascade");
+  useCasinoSession("candy", "Sweet Bonanza 2500");
   const { t, tn } = useI18n();
   const g = useHouseGame<CandyState>("/casino/candy");
   const { ref: cabinet, mode: fullScreen, toggle: toggleFullScreen } = useFullScreen<HTMLElement>();
@@ -296,6 +473,9 @@ export function CandyGame() {
     // The game's music: it starts as the game opens (or on the first tap, if the browser holds it back) and stops when they leave.
     slotSound.startMusic(MUSIC);
     slotSound.preload(BURST_SOUND);
+    slotSound.preload(LAND_SOUND);
+    // The free spins card, fetched now so it's there the moment free spins are won.
+    new Image().src = FREE_SPINS_CARD;
     reducedMotion.current = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     return () => {
       alive.current = false;
@@ -372,6 +552,18 @@ export function CandyGame() {
     }
   }, []);
 
+  /**
+   * The landing sound, as the first of these falling candies hits the board (`impact`: ms after the fall starts,
+   * unscaled). Not when nothing moves, nor once the Player has skipped to the end.
+   */
+  const landingSound = useCallback((drops: { animation: Animation | null; impact: number }[]) => {
+    const impacts = drops.filter((drop) => drop.animation).map((drop) => drop.impact);
+    if (impacts.length === 0) return;
+    window.setTimeout(() => {
+      if (!skip.current && alive.current && !document.hidden) slotSound.sample(LAND_SOUND);
+    }, Math.min(...impacts) * speed.current);
+  }, []);
+
   /** A new spin: the candies on the board fall out of the bottom and the new board drops in from above, column by column. */
   const dropIn = useCallback(
     async (board: CandyCell[]) => {
@@ -392,17 +584,21 @@ export function CandyGame() {
           }),
         );
       }
+      const drops: { animation: Animation | null; impact: number }[] = [];
       for (const piece of arriving) {
         // Each new candy drops on its own from just above the board, the bottom one first and each one
         // above it a beat later. The lower ones are always ahead and falling faster, so the gaps only grow.
-        const { keyframes, duration } = fall(piece.column, -1, piece.row);
+        const { keyframes, duration, fallMs } = fall(piece.column, -1, piece.row);
         const delay = FOLLOW_MS + piece.column * COLUMN_STAGGER_MS + (ROWS - 1 - piece.row) * DROP_GAP_MS;
-        moves.push(move(piece.id, keyframes, { duration, delay, fill: "backwards" }));
+        const animation = move(piece.id, keyframes, { duration, delay, fill: "backwards" });
+        moves.push(animation);
+        drops.push({ animation, impact: delay + fallMs });
       }
+      landingSound(drops);
       await landedAll(moves);
       await draw(arriving);
     },
-    [draw, move],
+    [draw, move, landingSound],
   );
 
   /**
@@ -449,14 +645,14 @@ export function CandyGame() {
         }
       }
       await draw(after.sort((a, b) => a.id - b.id));
-      await landedAll(
-        moves.map((m) => {
-          const { keyframes, duration } = fall(m.column, m.from, m.to);
-          return move(m.id, keyframes, { duration, delay: m.delay, fill: "backwards" });
-        }),
-      );
+      const drops = moves.map((m) => {
+        const { keyframes, duration, fallMs } = fall(m.column, m.from, m.to);
+        return { animation: move(m.id, keyframes, { duration, delay: m.delay, fill: "backwards" }), impact: m.delay + fallMs };
+      });
+      landingSound(drops);
+      await landedAll(drops.map((drop) => drop.animation));
     },
-    [draw, move],
+    [draw, move, landingSound],
   );
 
   /** Plays a round back from what the API sent: every spin, every tumble, and the screens between. */
@@ -750,11 +946,11 @@ export function CandyGame() {
       <span>{t("Base bet")}</span>
       <div className="candy-special-base-row">
         <button type="button" className="candy-special-step" onClick={() => stepStake(-1)} disabled={stakeIndex <= 0} aria-label={t("Lower the bet")}>
-          −
+          <Mark kind="minus" />
         </button>
         <strong>{formatMoney(g.stake)}</strong>
         <button type="button" className="candy-special-step" onClick={() => stepStake(1)} disabled={stakeIndex >= allowed.length - 1} aria-label={t("Raise the bet")}>
-          +
+          <Mark kind="plus" />
         </button>
       </div>
     </div>
@@ -762,12 +958,12 @@ export function CandyGame() {
 
   return (
     <HousePage
-      title="Candy Cascade"
+      title="Sweet Bonanza 2500"
       intro={t("8 or more of a candy anywhere pay. Winners burst and new candies tumble in.")}
       closed={state.closed}
       onRules={() => setRules(true)}
       cabinet={
-        <section ref={cabinet} className={`candy-cabinet${fullScreen !== "off" ? " is-full" : ""}${free ? " is-free" : ""}`} aria-label="Candy Cascade">
+        <section ref={cabinet} className={`candy-cabinet${fullScreen !== "off" ? " is-full" : ""}${free ? " is-free" : ""}`} aria-label="Sweet Bonanza 2500">
           <header className="candy-top">
             <Link className="candy-round-key candy-exit" href="/dashboard/casino" aria-label={t("Leave the game")}>
               ‹
@@ -1010,7 +1206,7 @@ export function CandyGame() {
                   </button>
                 ) : null}
                 <button type="button" className="candy-special-close" onClick={() => setBuying(null)} aria-label={t("Close")}>
-                  ×
+                  <Mark kind="close" />
                 </button>
                 <h2>{buying === "special" ? t("Select a special bet") : buying === "features" ? t("Buy feature") : t("Confirm buy")}</h2>
                 {buying === "special" ? (
@@ -1100,7 +1296,7 @@ export function CandyGame() {
       history={
         <HouseHistory<CandyRecord>
           title="Your last spins"
-          help="Your newest Candy Cascade spins, with the free spins they gave. They're also in My money, as one Candy Cascade line for each day."
+          help="Your newest Sweet Bonanza 2500 spins, with the free spins they gave. They're also in My money, as one Sweet Bonanza 2500 line for each day."
           empty="No spins yet."
           rows={state.recent}
           describe={(round) => ({

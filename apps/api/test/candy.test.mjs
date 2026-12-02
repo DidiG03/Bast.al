@@ -1,4 +1,4 @@
-// Run with `npm test --workspace apps/api` (builds first). Candy Cascade's rules (src/casino/candy.ts):
+// Run with `npm test --workspace apps/api` (builds first). Sweet Bonanza 2500's rules (src/casino/candy.ts):
 // what a board pays, how candies tumble, the lollipops, the multipliers, and the payout rate.
 import assert from "node:assert/strict";
 import { test } from "node:test";

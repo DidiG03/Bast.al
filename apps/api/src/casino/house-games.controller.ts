@@ -37,6 +37,16 @@ class CandySpinDto extends StakeDto {
   mode?: string;
 }
 
+class ReefSpinDto extends StakeDto {
+  @ApiProperty({ required: false, minimum: 1, maximum: 25, description: "How many lines to play, from the first; all 25 when left out. `bet` is the bet on all 25 lines, and the spin costs lines/25 of it." })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(25)
+  lines?: number;
+}
+
 class BaccaratDto extends StakeDto {
   @ApiProperty({ enum: BACCARAT_SIDES })
   @IsIn([...BACCARAT_SIDES])
@@ -72,7 +82,7 @@ class CrashStartDto extends StakeDto {
 }
 
 /**
- * Money Wheel, Baccarat, Hi-Lo, Tower, Crash and Candy Cascade. Every move that touches the
+ * Money Wheel, Baccarat, Hi-Lo, Tower, Crash and Sweet Bonanza 2500. Every move that touches the
  * balance takes an Idempotency-Key, so a repeated request gets the first answer back.
  */
 @ApiTags("casino")
@@ -108,6 +118,20 @@ export class HouseGamesController {
   @Idempotent()
   candySpin(@CurrentActor() actor: Actor, @Body() body: CandySpinDto) {
     return this.games.candySpin(actor, body.bet, body.mode ?? "NORMAL");
+  }
+
+  @Get("reef")
+  @Roles(Role.PLAYER)
+  reefState(@CurrentActor() actor: Actor) {
+    return this.games.reefState(actor);
+  }
+
+  @Post("reef/spin")
+  @Roles(Role.PLAYER)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @Idempotent()
+  reefSpin(@CurrentActor() actor: Actor, @Body() body: ReefSpinDto) {
+    return this.games.reefSpin(actor, body.bet, body.lines ?? 25);
   }
 
   @Get("baccarat")

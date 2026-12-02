@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type MutableRefObject, useEffect, useRef, useState } from "react";
 import { HouseCabinet, HouseHistory, HousePage, RulesSheet, StakeChips, useHouseGame } from "./house-game";
 import { useI18n } from "./i18n-provider";
 import { PageLoading } from "./loading-spinner";
@@ -12,6 +12,44 @@ import { formatMoney } from "../lib/format";
 
 /** How often the page asks the server where the round stands while it climbs. */
 const CHECK_MS = 500;
+
+/**
+ * Milliseconds since the round started, by the server's clock, updated every frame while it climbs (null: not
+ * climbing). Used only by the small pieces that show the climb, so the frames redraw them and not the whole page.
+ */
+function useClimb(startedAt: string | null, offset: MutableRefObject<number>): number {
+  const [ms, setMs] = useState(0);
+  useEffect(() => {
+    if (startedAt === null) return;
+    const started = Date.parse(startedAt);
+    let frame = 0;
+    const tick = () => {
+      setMs(Math.max(0, Date.now() + offset.current - started));
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [startedAt, offset]);
+  return ms;
+}
+
+const multiplierAt = (ms: number, growth: number) => Math.floor(Math.exp(growth * ms) * 100) / 100;
+
+/** The climbing curve. */
+function LiveCurve({ startedAt, offset, growth }: { startedAt: string; offset: MutableRefObject<number>; growth: number }) {
+  return <Curve seconds={useClimb(startedAt, offset) / 1000} growth={growth} crashed={false} />;
+}
+
+/** The climbing multiplier, "1.37". */
+function LiveMultiplier({ startedAt, offset, growth }: { startedAt: string; offset: MutableRefObject<number>; growth: number }) {
+  return <>{multiplierAt(useClimb(startedAt, offset), growth).toFixed(2)}</>;
+}
+
+/** What cashing out now pays, as the button says it. */
+function LiveCashOut({ startedAt, offset, growth, bet, label }: { startedAt: string; offset: MutableRefObject<number>; growth: number; bet: number; label: (amount: string) => string }) {
+  const multiplier = multiplierAt(useClimb(startedAt, offset), growth);
+  return <>{label(formatMoney(Math.floor(bet * multiplier * 100) / 100))}</>;
+}
 
 /** The curve so far, for the graph: the multiplier over the seconds since the start. */
 function Curve({ seconds, growth, crashed }: { seconds: number; growth: number; crashed: boolean }) {
@@ -39,8 +77,6 @@ export function CrashGame() {
   const g = useHouseGame<CrashState>("/casino/crash");
   const [round, setRound] = useState<CrashRound | null>(null);
   const [auto, setAuto] = useState("");
-  const [display, setDisplay] = useState(1);
-  const [elapsed, setElapsed] = useState(0);
   const [rules, setRules] = useState(false);
   const [loaded, setLoaded] = useState(false);
   /** The server's clock minus this one, ms. */
@@ -60,21 +96,6 @@ export function CrashGame() {
   const growth = g.state?.game.growth ?? 0.00006;
   const playing = round?.phase === "PLAY";
 
-  // The climb, drawn every frame from the server's start time.
-  useEffect(() => {
-    if (!playing || !round) return;
-    let frame = 0;
-    const started = Date.parse(round.startedAt);
-    const tick = () => {
-      const ms = Date.now() + offset.current - started;
-      setElapsed(Math.max(0, ms / 1000));
-      setDisplay(Math.floor(Math.exp(growth * Math.max(0, ms)) * 100) / 100);
-      frame = window.requestAnimationFrame(tick);
-    };
-    frame = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(frame);
-  }, [playing, round, growth]);
-
   // The server decides when it crashes (or cashes out by itself): asked twice a second.
   useEffect(() => {
     if (!playing) return;
@@ -92,7 +113,6 @@ export function CrashGame() {
   function finish(move: CrashMove) {
     adopt(move.round);
     g.setBalance(move.balance);
-    setDisplay(move.round.at ?? move.round.crash ?? 1);
     g.tally(move.round.bet, move.round.payout);
     if (move.round.phase === "WON") slotSound.win((move.round.at ?? 0) >= 5);
     else slotSound.explosion();
@@ -134,7 +154,8 @@ export function CrashGame() {
   if (!g.state) return <PageLoading label="Loading the Casino" />;
   const state = g.state;
   const crashed = round?.phase === "LOST";
-  const shownMultiplier = playing ? display : round ? (round.at ?? round.crash ?? 1) : 1;
+  /** Where it stopped (cashed out or crashed); while it climbs, the live pieces show it. */
+  const shownMultiplier = round ? (round.at ?? round.crash ?? 1) : 1;
   const history = state.recent.map((row) => row.round).filter((r): r is CrashRecord => r !== null);
 
   return (
@@ -160,9 +181,13 @@ export function CrashGame() {
                 ))}
               </div>
               <div className={`crash-screen${crashed ? " is-crashed" : round?.phase === "WON" ? " is-won" : ""}`}>
-                {playing || round ? <Curve seconds={playing ? elapsed : Math.log(Math.max(1, shownMultiplier)) / (growth * 1000)} growth={growth} crashed={crashed} /> : null}
+                {playing && round ? (
+                  <LiveCurve startedAt={round.startedAt} offset={offset} growth={growth} />
+                ) : round ? (
+                  <Curve seconds={Math.log(Math.max(1, shownMultiplier)) / (growth * 1000)} growth={growth} crashed={crashed} />
+                ) : null}
                 <div className="crash-multiplier">
-                  <strong>{shownMultiplier.toFixed(2)}×</strong>
+                  <strong>{playing && round ? <LiveMultiplier startedAt={round.startedAt} offset={offset} growth={growth} /> : shownMultiplier.toFixed(2)}×</strong>
                   <span>
                     {playing
                       ? round?.auto
@@ -181,7 +206,7 @@ export function CrashGame() {
           controls={
             playing && round ? (
               <button type="button" className="dice-go is-cashout crash-cashout" disabled={g.busy} onClick={() => void cashOut()}>
-                {t("Cash out {amount}", { amount: formatMoney(Math.floor(round.bet * display * 100) / 100) })}
+                <LiveCashOut startedAt={round.startedAt} offset={offset} growth={growth} bet={round.bet} label={(amount) => t("Cash out {amount}", { amount })} />
               </button>
             ) : (
               <>

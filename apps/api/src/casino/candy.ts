@@ -1,7 +1,7 @@
 import { randomInt } from "crypto";
 
 /**
- * Candy Cascade, Shtatat.al's own cascading slot. This file is the game's
+ * Sweet Bonanza 2500, Shtatat.al's own cascading slot. This file is the game's
  * whole definition, used as it is by the API, the tests and the payout-rate
  * script (scripts/candy-rtp.mjs), so what's measured is what's played. It's
  * pure: no database, no money.
@@ -30,7 +30,7 @@ import { randomInt } from "crypto";
  * Amounts here are in hundredths of the bet (100 = the bet back).
  */
 
-export const GAME_NAME = "Candy Cascade";
+export const GAME_NAME = "Sweet Bonanza 2500";
 export const COLUMNS = 6;
 export const ROWS = 5;
 export const CELLS = COLUMNS * ROWS;

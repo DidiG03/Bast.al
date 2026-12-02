@@ -16,8 +16,11 @@ import { drawSymbol } from "./slot-symbols";
 export type SlotReelsHandle = {
   /** Starts the reels spinning. Resolves once they've landed on what `land` gives them; null if the reels aren't drawn yet. */
   start(): Promise<void> | null;
-  /** Where to stop: grid[reel][row]. With two scatters (stars) already showing, the reels after them slow down to build suspense. */
-  land(grid: string[][]): void;
+  /**
+   * Where to stop: grid[reel][row]. With two scatters (stars) already showing, the reels after them slow down to build
+   * suspense. With a `spinSound`, the reels instead stop as the sound ends; `now` lands them straight away (a failed spin).
+   */
+  land(grid: string[][], now?: boolean): void;
   /** Lands the spinning reels at once (a second press of Start); if the result isn't back yet, as soon as it is. */
   skip(): void;
   /** Book of Ra's free spins: `symbol` grows to fill each of these reels. Resolves once it has; `clear` or the next spin takes it away. */
@@ -95,8 +98,8 @@ function outsideBoxes(a: Point, b: Point, boxes: Box[]): Array<[number, number]>
 }
 
 /** How the reels move at each pace (pixi-reels speed profiles, on top of its NORMAL). */
-type Pace = "quick" | "classic";
-const PACES: Record<Pace, { speed: Record<string, number>; tease: { stagger: number; duration: number } }> = {
+type Pace = "quick" | "classic" | "steady";
+const PACES: Record<Pace, { speed: Record<string, unknown>; tease: { stagger: number; duration: number }; drive?: { accelFrames: number; decelFrames: number; jerkFrames?: number } }> = {
   // The reels stop one after another in about a second once the result is in.
   quick: { speed: { stopDelay: 110, bounceDistance: 40, bounceDuration: 320, minimumSpinTime: 350 }, tease: { stagger: 250, duration: 700 } },
   // A slower, heavier spin: the reels run a while, then stop one by one about a third of a second apart, with a fuller bounce.
@@ -104,7 +107,37 @@ const PACES: Record<Pace, { speed: Record<string, number>; tease: { stagger: num
     speed: { spinDelay: 140, spinSpeed: 26, stopDelay: 320, accelerationDuration: 380, bounceDistance: 56, bounceDuration: 520, minimumSpinTime: 1400 },
     tease: { stagger: 450, duration: 1300 },
   },
+  // Great Blue TM: the reels roll down at an even, readable speed. Each one, as it stops, eases down to a crawl over its
+  // last symbols and settles gently, and the next waits a good half second before doing the same: no reel rushes in
+  // on the heels of the one before.
+  steady: {
+    speed: {
+      spinDelay: 60,
+      spinSpeed: 28,
+      stopDelay: 520,
+      accelerationDuration: 220,
+      bounceDistance: 22,
+      bounceDuration: 560,
+      bounceEase: "sine.out",
+      minimumSpinTime: 1200,
+      // While a reel is stopping it slows towards this (px a frame); the drive below makes that a gradual slowdown.
+      stop: { spinSpeed: 7 },
+    },
+    tease: { stagger: 500, duration: 1300 },
+    // Speed changes are eased, not stepped: up to full speed in about a third of a second, down to the stop's crawl in about half.
+    drive: { accelFrames: 20, decelFrames: 32, jerkFrames: 160 },
+  },
 };
+
+/**
+ * How wins are drawn. "glow" (the default): inset boxes and lines with a soft glow, out to the numbers at the
+ * edges, a coloured tag, the winning symbols pulsing, one pass. "framed" (Great Blue TM): every line at once, then
+ * each line in turn, over and over until the next spin: its winning cells framed edge to edge in the line's
+ * colour, the line run on from the last frame, and what it pays on a black pill across the first frame's foot.
+ */
+type WinLook = "glow" | "framed";
+/** How long each step of a "framed" showing stays up, ms. */
+const FRAMED_STEP_MS = 1400;
 
 type Props = {
   grid: string[][];
@@ -123,8 +156,19 @@ type Props = {
   burn?: { frames: number; draw(symbol: string, size: number, frame: number, lit: boolean): HTMLCanvasElement; warm(symbol: string, size: number, frame: number): void };
   /** Land straight away instead of spinning (reduced motion). */
   instant: boolean;
-  /** How fast the reels go: "quick" (Sizzling Hot, the default) or "classic" (Book of Ra: slower, the reels stopping one by one). */
+  /** How fast the reels go: "quick" (Sizzling Hot, the default), "classic" (Book of Ra: slower, the reels stopping one by one) or "steady" (Great Blue TM). */
   pace?: Pace;
+  /** Symbols smeared up and down while the reels spin (the default), or kept sharp (`false`). */
+  smear?: boolean;
+  /** How wins are drawn: see WinLook. */
+  look?: WinLook;
+  /**
+   * A recorded spin sound, `ms` long: it plays from the press, and the last reel lands as it ends (never later
+   * unless the server is slower than that). In place of the made-up whoosh and ticking, and with no teasing.
+   */
+  spinSound?: { url: string; ms: number };
+  /** Turbo: the reels spin fast and land as soon as the result is in; the recorded sound is cut short to match. */
+  turbo?: boolean;
   onReady(): void;
   /** The reels can't be drawn here (no WebGL, say); the page shows a plain grid instead. */
   onFailed(): void;
@@ -137,6 +181,15 @@ const GAP = 10;
 const SHARPNESS = 2;
 
 const drawFruit = (symbol: string, size: number) => drawSymbol(symbol as SlotSymbol, size);
+
+/** The reel spin sound Book of Ra and Sizzling Hot play, and how long it is. */
+export const REEL_SPIN_SOUND = { url: "/casino/sounds/reel-spin.m4a", ms: 3190 };
+
+/**
+ * How long the reels take to come to rest once they have the result, ms, at each pace: the result is held back
+ * until this long before the spin sound ends. Measured to start with, then what the last spin took on this device.
+ */
+const landingTime: Record<Pace, number> = { quick: 870, classic: 1960, steady: 3000 };
 
 /** How long the reels keep drawing after the last thing on them stops, so a tween easing out finishes. */
 const SETTLE_MS = 300;
@@ -173,7 +226,7 @@ function motionFor(app: Application): Motion {
   return motion;
 }
 
-export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({ grid, symbols, scatter, weights, draw: drawPicture = drawFruit, burn, instant, pace = "quick", onReady, onFailed }, ref) {
+export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({ grid, symbols, scatter, weights, draw: drawPicture = drawFruit, burn, instant, pace = "quick", smear = true, look = "glow", spinSound, turbo = false, onReady, onFailed }, ref) {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<{
     app: Application;
@@ -190,7 +243,15 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
     anticipate(grid: string[][]): number[];
     /** What's moving on the reels; they're drawn only while something is. */
     motion: Motion;
+    /** Draws one win (or every line at once) and the frame with it, for a "framed" showing. */
+    drawFramed(win: ReelWin): void;
   } | null>(null);
+  /** The next step of a "framed" showing. */
+  const framedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopFramed = () => {
+    if (framedTimer.current) clearTimeout(framedTimer.current);
+    framedTimer.current = null;
+  };
   /** The wins being shown, and who to tell which one is up. */
   const showing = useRef<{ wins: ReelWin[]; onShow?: (index: number) => void; onRound?: () => void; shown: number }>({ wins: [], shown: 0 });
   const instantRef = useRef(instant);
@@ -201,6 +262,35 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
   paceRef.current = PACES[pace];
   /** The Player asked to land this spin at once: no slowing down to tease. */
   const skipped = useRef(false);
+  const paceName = useRef(pace);
+  paceName.current = pace;
+  const spinSoundRef = useRef(spinSound);
+  spinSoundRef.current = spinSound;
+  const turboRef = useRef(turbo);
+  turboRef.current = turbo;
+  const lookRef = useRef(look);
+  lookRef.current = look;
+  /** This spin's recorded sound playing: its stop, when it started, and when the reels were given the result. */
+  const sounding = useRef<{ stop: () => void; startedAt: number; resultAt: number } | null>(null);
+  /** The result, held back so the reels land as the sound ends; applied early by a skip. */
+  const pending = useRef<{ timer: ReturnType<typeof setTimeout>; apply: () => void } | null>(null);
+  /** A turbo spin's sound, left to play out after its reels landed; the next spin (or leaving) stops it. */
+  const lingering = useRef<(() => void) | null>(null);
+  /**
+   * Lets go of any held result and stops the sound: the spin is over, or the reels are going. With `keepPlaying`
+   * (a turbo spin landing well before its sound ends) the sound plays on to its end instead, unless something stops it.
+   */
+  const endSound = (keepPlaying = false) => {
+    if (pending.current) clearTimeout(pending.current.timer);
+    pending.current = null;
+    if (!keepPlaying) {
+      lingering.current?.();
+      lingering.current = null;
+    }
+    if (keepPlaying && sounding.current) lingering.current = sounding.current.stop;
+    else sounding.current?.stop();
+    sounding.current = null;
+  };
 
   useEffect(() => {
     let disposed = false;
@@ -237,20 +327,26 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
       // stops. The smeared pictures are made once, here, so the first spin doesn't stall making them.
       const spinTextures = new SpinTextureCache({ renderer: app.renderer, blur: { strength: CELL * 0.1 } });
       const sprite = () => new SpriteSymbol({ textures });
-      prewarmSpinTextures({ cache: spinTextures, ids: [...symbols], createSymbol: sprite, width: CELL, height: CELL });
-      const reelSet = new ReelSetBuilder()
+      if (smear) prewarmSpinTextures({ cache: spinTextures, ids: [...symbols], createSymbol: sprite, width: CELL, height: CELL });
+      const builder = new ReelSetBuilder()
         .reels(reels)
         .visibleCells(rows)
         .symbolSize(CELL, CELL)
         .symbolGap(GAP, 0)
         .symbols((registry) => {
-          for (const symbol of symbols) registry.register(symbol, StaticSpinSymbol, { createInner: sprite, cache: spinTextures, blurRampMs: 120 });
+          for (const symbol of symbols) {
+            if (smear) registry.register(symbol, StaticSpinSymbol, { createInner: sprite, cache: spinTextures, blurRampMs: 120 });
+            else registry.register(symbol, SpriteSymbol, { textures });
+          }
         })
         .weights(Object.fromEntries(symbols.map((symbol) => [symbol, weights[symbol] ?? 1])))
         .speed("normal", { ...SpeedPresets.NORMAL, ...PACES[pace].speed })
+        // Turbo: pixi-reels' own fast profile, the reels still stopping left to right, just quickly.
+        .speed("turbo", { ...SpeedPresets.TURBO, stopDelay: 90 })
         .initialFrame(grid.map((column) => ({ visible: column })))
-        .ticker(app.ticker)
-        .build();
+        .ticker(app.ticker);
+      const drive = PACES[pace].drive;
+      const reelSet = (drive ? builder.motionModel("drive", drive) : builder).build();
       app.stage.addChild(reelSet);
 
       // A symbol filling a reel: its picture, big and stretched tall, on a glowing gold-framed panel the height of the reel.
@@ -480,6 +576,39 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
           overlay.roundRect(box.x + 4, box.y + 4, box.width - 8, box.height - 8, 16).stroke({ color: win.color, width: 3 });
         }
       };
+      // Great Blue TM's look: frames edge to edge, plain lines between their middles, the pay on a black pill.
+      const drawFramed = (win: ReelWin) => {
+        wipe();
+        const single = Boolean(win.path && !win.paths);
+        const boxes: Box[] = single ? win.cells.map(([reel, row]) => reelSet.getCellBounds(reel, row)) : [];
+        for (const { path, color } of win.paths ?? (win.path ? [{ path: win.path, color: win.color }] : [])) {
+          const points = path.map(centre);
+          points.slice(1).forEach((b, index) => {
+            const a = points[index];
+            for (const [from, to] of outsideBoxes(a, b, boxes)) {
+              overlay.moveTo(a.x + (b.x - a.x) * from, a.y + (b.y - a.y) * from);
+              overlay.lineTo(a.x + (b.x - a.x) * to, a.y + (b.y - a.y) * to);
+            }
+          });
+          overlay.stroke({ color, width: 5, cap: "round", join: "round" });
+        }
+        for (const box of boxes) overlay.rect(box.x + 2.5, box.y + 2.5, box.width - 5, box.height - 5).stroke({ color: win.color, width: 5 });
+        if (win.label && boxes.length > 0) {
+          const text = new Text({ text: win.label, style: { fontFamily: "Arial, Helvetica, sans-serif", fontSize: 22, fontWeight: "700", fill: 0xffffff } });
+          const first = boxes[0];
+          const height = text.height + 6;
+          const width = Math.max(first.width * 0.78, text.width + 24);
+          const at = { x: first.x + (first.width - width) / 2, y: first.y + first.height - height / 2 };
+          const pill = new Graphics().roundRect(at.x, at.y, width, height, height / 2).fill({ color: 0x000000, alpha: 0.9 }).stroke({ color: win.color, width: 2 });
+          text.position.set(at.x + (width - text.width) / 2, at.y + (height - text.height) / 2);
+          tags.addChild(pill, text);
+        }
+        for (const [reel, row] of win.marks ?? []) {
+          const box = reelSet.getCellBounds(reel, row);
+          overlay.rect(box.x + 2.5, box.y + 2.5, box.width - 5, box.height - 5).stroke({ color: win.color, width: 5 });
+        }
+        app.render();
+      };
       const presenter = new WinPresenter(reelSet, {
         dimLosers: false,
         // One pass only: looping forever kept the Pixi ticker (and Sizzling Hot's fire) running until the next spin and overheated phones.
@@ -540,6 +669,14 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
       });
       reelSet.events.on("spin:allLanded", () => {
         slotSound.stopTicking();
+        // How long the reels took to land once they had the result: next time the result goes that long before the sound ends.
+        const spun = sounding.current;
+        if (spun && spun.resultAt > 0 && !skipped.current && !turboRef.current) {
+          const took = performance.now() - spun.resultAt;
+          if (took > 200 && took < 5000) landingTime[paceName.current] = took;
+        }
+        // In turbo the reels are down in under a second: the spin sound plays on to its end rather than being cut off.
+        endSound(turboRef.current && !skipped.current);
         motion.spinning = false;
         motion.settle();
       });
@@ -559,6 +696,7 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
         putOut,
         anticipate: (next) => anticipationForScatters(next.map((column) => ({ visible: column })), { symbol: scatter, trigger: 2 }),
         motion,
+        drawFramed,
       };
       // The first frame is drawn, then the reels wait still for the first spin.
       motion.settle();
@@ -574,6 +712,7 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
       document.addEventListener("visibilitychange", onVisible);
       teardown = () => {
         document.removeEventListener("visibilitychange", onVisible);
+        stopFramed();
         motion.spinning = true;
         presenter.destroy();
         reelSet.destroy();
@@ -584,6 +723,8 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
         fireTextures.forEach((texture) => texture.destroy(true));
         app.destroy(true, { children: true, texture: true });
       };
+      // Fetched now, so the first spin's sound starts on the press.
+      if (spinSoundRef.current) slotSound.preload(spinSoundRef.current.url);
       onReady();
     })().catch(() => {
       if (!disposed) onFailed();
@@ -591,8 +732,9 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
     return () => {
       disposed = true;
       engine.current = null;
-      // Leaving mid-spin: the reels' ticking stops with them.
+      // Leaving mid-spin: the reels' ticking (or spin sound) stops with them.
       slotSound.stopTicking();
+      endSound();
       teardown();
     };
     // Built once; later results arrive through land().
@@ -605,6 +747,7 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
       start() {
         const current = engine.current;
         if (!current) return null;
+        stopFramed();
         current.presenter.abort();
         current.wipe();
         current.expanded.removeChildren();
@@ -613,27 +756,64 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
         current.motion.showing = false;
         current.motion.spinning = true;
         current.motion.wake();
-        slotSound.spinStart();
-        if (!instantRef.current) slotSound.startTicking();
+        endSound();
+        current.reelSet.setSpeed(turboRef.current ? "turbo" : "normal");
+        const recorded = spinSoundRef.current;
+        if (recorded && !instantRef.current && !document.hidden) {
+          // The recorded sound from the press; the reels may stop as soon as they have the result, which land() holds
+          // back. In turbo nothing is held back: the turbo profile's short minimum spin, and the sound stops as they land.
+          current.reelSet.setMinimumSpinTime(turboRef.current ? null : 0);
+          sounding.current = { stop: slotSound.startSample(recorded.url), startedAt: performance.now(), resultAt: 0 };
+        } else {
+          current.reelSet.setMinimumSpinTime(null);
+          slotSound.spinStart();
+          if (!instantRef.current) slotSound.startTicking();
+        }
         return current.reelSet.spin().then(() => undefined);
       },
-      land(next) {
-        const current = engine.current;
-        if (!current) return;
+      land(next, now = false) {
+        if (!engine.current) return;
         landed.current = next;
-        current.reelSet.setResult(next.map((column) => ({ visible: column })));
-        if (instantRef.current) {
-          current.reelSet.skipSpin();
-          return;
+        if (pending.current) clearTimeout(pending.current.timer);
+        pending.current = null;
+        const apply = () => {
+          pending.current = null;
+          const current = engine.current;
+          if (!current) return;
+          if (sounding.current) sounding.current.resultAt = performance.now();
+          current.reelSet.setResult(next.map((column) => ({ visible: column })));
+          if (instantRef.current) {
+            current.reelSet.skipSpin();
+            return;
+          }
+          // No teasing with a recorded sound: the reels stop as it ends.
+          if (skipped.current || sounding.current) return;
+          const tease = current.anticipate(next);
+          if (tease.length > 0) current.reelSet.setAnticipation(tease, { ...paceRef.current.tease, slowdown: { from: 0.45, to: 0.25 } });
+        };
+        const sound = sounding.current;
+        const recorded = spinSoundRef.current;
+        if (sound && recorded && !now && !skipped.current && !turboRef.current) {
+          // Held until the reels, landing from then, come to rest as the sound ends.
+          const hold = sound.startedAt + recorded.ms - landingTime[paceName.current] - performance.now();
+          if (hold > 0) {
+            pending.current = { timer: setTimeout(apply, hold), apply };
+            return;
+          }
         }
-        if (skipped.current) return;
-        const tease = current.anticipate(next);
-        if (tease.length > 0) current.reelSet.setAnticipation(tease, { ...paceRef.current.tease, slowdown: { from: 0.45, to: 0.25 } });
+        apply();
       },
       skip() {
         const current = engine.current;
         if (!current || skipped.current) return;
         skipped.current = true;
+        // A held result goes now, and the sound stops with the reels slamming down.
+        const held = pending.current;
+        if (held) {
+          clearTimeout(held.timer);
+          held.apply();
+        }
+        sounding.current?.stop();
         // Queued by pixi-reels until setResult() when the server hasn't answered yet; nothing when the reels have stopped.
         current.reelSet.requestSkip();
       },
@@ -647,6 +827,30 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
           return;
         }
         showing.current = { wins, onShow, onRound, shown: 0 };
+        if (lookRef.current === "framed") {
+          // Still drawings, one after another for as long as nobody spins: a frame each, no ticker running.
+          stopFramed();
+          const step = (index: number) => {
+            const now = engine.current;
+            if (!now || showing.current.wins !== wins) return;
+            now.drawFramed(wins[index]);
+            showing.current.onShow?.(index);
+            if (index === wins.length - 1 && showing.current.shown === 0) {
+              showing.current.shown = 1;
+              const done = showing.current.onRound;
+              showing.current.onRound = undefined;
+              // Once the last has had its moment.
+              framedTimer.current = setTimeout(() => {
+                done?.();
+                if (wins.length > 1) step(0);
+              }, instantRef.current ? 0 : FRAMED_STEP_MS);
+              return;
+            }
+            if (wins.length > 1) framedTimer.current = setTimeout(() => step((index + 1) % wins.length), FRAMED_STEP_MS);
+          };
+          step(0);
+          return;
+        }
         // One pass of wins, then win:end freezes the frame and stops the ticker.
         current.motion.showing = true;
         current.motion.wake();
@@ -654,6 +858,7 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
         current.presenter.show(wins.map((win, id) => ({ id, cells: win.cells.map(([reelIndex, cellIndex]) => ({ reelIndex, cellIndex })) }))).catch(() => undefined);
       },
       clear() {
+        stopFramed();
         showing.current = { wins: [], shown: 0 };
         const current = engine.current;
         if (!current) return;

@@ -245,7 +245,7 @@ test("single games switch off: Super Admin's for the whole site (hidden from Own
   await assert.rejects(casino.setGame({ id: dan.id, role: "PLAYER", parentId: dan.parentId }, "keno", false), /Only Super Admin and Owners/);
 
   // Every game off: the Casino tab goes away.
-  for (const game of ["book", "candy", "roulette", "blackjack", "penalty", "mines", "plinko", "keno", "coinflip", "scratch", "crash", "baccarat", "hilo", "wheel", "tower"]) await casino.setGame(ownerActor, game, false);
+  for (const game of ["book", "candy", "reef", "roulette", "blackjack", "penalty", "mines", "plinko", "keno", "coinflip", "scratch", "crash", "baccarat", "hilo", "wheel", "tower"]) await casino.setGame(ownerActor, game, false);
   assert.deepEqual((await casino.state(actor)).games, []);
   assert.equal((await users.me(actor, false)).casinoOpen, false);
 

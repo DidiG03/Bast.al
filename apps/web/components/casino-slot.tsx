@@ -9,7 +9,7 @@ import { LoadingSpinner, PageLoading } from "./loading-spinner";
 import { useChipBalance } from "./balance-chip";
 import { useDismiss } from "./use-dismiss";
 import { useRealtime } from "./realtime-provider";
-import { SlotReels, type ReelWin, type SlotReelsHandle } from "./slot-reels";
+import { REEL_SPIN_SOUND, SlotReels, type ReelWin, type SlotReelsHandle } from "./slot-reels";
 import { slotSound } from "./slot-sounds";
 import { BURN_FRAMES, drawBurning, loadSlotArt, symbolImage, warmBurning } from "./slot-symbols";
 import { useToast } from "./toaster";
@@ -160,7 +160,8 @@ export const countUpTime = (amount: number) => Math.min(1600, 500 + amount * 40)
 
 /** Counts up to `target` when it changes, so a win ticks up instead of just appearing. */
 export function useCountUp(target: number, instant: boolean): number {
-  const [shown, setShown] = useState(target);
+  // From nothing, so a win's first frame isn't its whole amount.
+  const [shown, setShown] = useState(instant ? target : 0);
   useEffect(() => {
     if (instant || target <= 0) {
       setShown(target);
@@ -176,6 +177,15 @@ export function useCountUp(target: number, instant: boolean): number {
     return () => cancelAnimationFrame(frame);
   }, [target, instant]);
   return shown;
+}
+
+/**
+ * A win counting up, as text (`format` wraps the amount, "Win {amount}"). Its own component, so the count-up's
+ * 60–120 updates a second redraw only this number, not the whole game while the reels show the win.
+ */
+export function CountedWin({ amount, instant, format }: { amount: number; instant: boolean; format?: (money: string) => string }) {
+  const shown = formatMoney(useCountUp(amount, instant));
+  return <>{format ? format(shown) : shown}</>;
 }
 
 /** The Player's slot. */
@@ -218,7 +228,6 @@ export function SlotGame() {
   const [gamble, setGamble] = useState<CasinoGamble | null>(null);
   const [card, setCard] = useState<{ suit: CardSuit; won: boolean; win: number } | null>(null);
   const [guessing, setGuessing] = useState(false);
-  const countedWin = useCountUp(lastWin?.amount ?? 0, instant);
   /** Auto: spins again by itself until the Player stops it, a spin fails, or the balance runs out. */
   const [auto, setAuto] = useState(false);
   /** The list of bets, opened from the Bet box. */
@@ -325,7 +334,7 @@ export function SlotGame() {
     } catch (err) {
       // The spin didn't happen: the reels go back to where they were.
       if (landing) {
-        reels.current?.land(grid);
+        reels.current?.land(grid, true);
         await landing.catch(() => undefined);
       }
       setAuto(false);
@@ -493,7 +502,7 @@ export function SlotGame() {
         ? t("Win {amount}", { amount: formatMoney(card.win) })
         : t("Better luck next time")
       : lastWin
-        ? t("Win {amount}", { amount: formatMoney(countedWin) })
+        ? <CountedWin amount={lastWin.amount} instant={instant} format={(amount) => t("Win {amount}", { amount })} />
         : missed && !playingFree && !tooBig(bet)
           ? t("No win this spin")
           : playingFree
@@ -554,7 +563,7 @@ export function SlotGame() {
                 {lastWin?.big ? (
                   <div className="casino-big-win" role="status">
                     <span>{t("Big win!")}</span>
-                    <strong>{formatMoney(countedWin)}</strong>
+                    <strong><CountedWin amount={lastWin.amount} instant={instant} /></strong>
                   </div>
                 ) : null}
                 {plainGrid ? (
@@ -567,6 +576,7 @@ export function SlotGame() {
                     scatter={state.game.scatter}
                     weights={SPIN_WEIGHTS}
                     burn={BURN}
+                    spinSound={REEL_SPIN_SOUND}
                     instant={instant}
                     onReady={() => setReelsReady(true)}
                     onFailed={() => setPlainGrid(true)}

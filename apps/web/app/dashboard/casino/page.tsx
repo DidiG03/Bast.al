@@ -137,7 +137,7 @@ function CasinoLobby() {
           {has("reef") ? (
             <Link className="casino-tile is-reef has-cover" href="/dashboard/casino/reef">
               <span className="casino-tile-art" aria-hidden="true">
-                <CoverArt src="/casino/deep-reef.svg" fit="cover" />
+                <CoverArt src="/casino/great-blue.webp" fit="cover" position="50% 40%" />
               </span>
               <span className="casino-tile-body">
                 <strong>Great Blue TM</strong>

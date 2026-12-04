@@ -46,7 +46,7 @@ const NEW_GAMES: Array<[CasinoGame, string, string, string]> = [
 ];
 
 /** Crash, Baccarat, Hi-Lo, Money Wheel and Tower, in the lobby's order. */
-const HOUSE_KEYS = ["crash", "baccarat", "hilo", "wheel", "tower", "candy", "reef"] as const;
+const HOUSE_KEYS = ["crash", "baccarat", "hilo", "wheel", "tower", "candy", "reef", "eclipse"] as const;
 
 /** The games' names on the staff switches; the slots keep their own names. */
 const GAME_LABELS: Record<CasinoGame, string> = {
@@ -68,6 +68,7 @@ const GAME_LABELS: Record<CasinoGame, string> = {
   tower: msg("Tower"),
   candy: "Sweet Bonanza 2500",
   reef: "Great Blue TM",
+  eclipse: "Twin Eclipse",
 };
 
 /** The Player's lobby: one tile per game. */
@@ -141,6 +142,16 @@ function CasinoLobby() {
               </span>
               <span className="casino-tile-body">
                 <strong>Great Blue TM</strong>
+              </span>
+            </Link>
+          ) : null}
+          {has("eclipse") ? (
+            <Link className="casino-tile is-eclipse has-cover" href="/dashboard/casino/eclipse">
+              <span className="casino-tile-art" aria-hidden="true">
+                <CoverArt src="/casino/twin-eclipse.svg" fit="cover" />
+              </span>
+              <span className="casino-tile-body">
+                <strong>Twin Eclipse</strong>
               </span>
             </Link>
           ) : null}
@@ -473,6 +484,7 @@ function CasinoOverview({ me }: { me: MeResponse }) {
               ["book", "Book of Ra", `${tn(data.games.book.spins, "{count} spin", "{count} spins")} · ${tn(data.games.book.freeSpins, "{count} free spin", "{count} free spins")}`],
               ["candy", "Sweet Bonanza 2500", tn(data.games.candy?.spins ?? 0, "{count} spin", "{count} spins")],
               ["reef", "Great Blue TM", tn(data.games.reef?.spins ?? 0, "{count} spin", "{count} spins")],
+              ["eclipse", "Twin Eclipse", tn(data.games.eclipse?.spins ?? 0, "{count} spin", "{count} spins")],
               ["mines", t("Mines"), tn(data.games.mines.spins, "{count} round", "{count} rounds")],
               ["penalty", t("Penalty"), tn(data.games.penalty.spins, "{count} round", "{count} rounds")],
               ["plinko", "Plinko", tn(data.games.plinko.spins, "{count} ball", "{count} balls")],

@@ -1,8 +1,10 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { Actor } from "../auth/permissions";
+import { formatAll } from "../money";
 import * as Baccarat from "./baccarat";
 import * as Candy from "./candy";
 import * as Crash from "./crash";
+import * as Eclipse from "./eclipse";
 import * as Hilo from "./hilo";
 import * as Reef from "./reef";
 import { HouseService } from "./house.service";
@@ -169,6 +171,87 @@ export class HouseGamesService {
     );
     const played = round as unknown as Reef.Round;
     return { id: result.id, balance: result.balance, bet, lines, cost: result.stake, win: Reef.winCents(Math.round(bet * 100), played.win) / 100, round: Reef.record(played, lines) };
+  }
+
+  // ——— Twin Eclipse ———
+
+  async eclipseState(actor: Actor) {
+    const basics = await this.house.basics(actor, "eclipse", Eclipse.BETS);
+    return {
+      ...basics,
+      // The history only needs each round's headline, not every spin it played.
+      recent: basics.recent.map((row) => {
+        const round = row.round as { win?: number; freeSpins?: number; capped?: boolean; mode?: string; profile?: string; bet?: number } | null;
+        return {
+          ...row,
+          round: round
+            ? {
+                game: "eclipse" as const,
+                win: round.win ?? 0,
+                freeSpins: round.freeSpins ?? 0,
+                capped: round.capped ?? false,
+                mode: (round.mode ?? "NORMAL") as Eclipse.Mode,
+                profile: (round.profile ?? "SUN") as Eclipse.Profile,
+                bet: round.bet ?? row.bet,
+              }
+            : null,
+        };
+      }),
+      game: {
+        name: Eclipse.GAME_NAME,
+        bets: Eclipse.BETS,
+        reels: Eclipse.REELS,
+        rows: Eclipse.ROWS,
+        lines: Eclipse.LINES,
+        lineShapes: Eclipse.LINE_SHAPES,
+        paying: Eclipse.PAYING,
+        profiles: Eclipse.PROFILES,
+        /** What 3, 4 and 5 in a row pay, in times the bet (WILD: wilds alone, and the eclipse). */
+        pays: Object.fromEntries(Object.entries(Eclipse.PAYS).map(([symbol, pays]) => [symbol, pays.map((pay) => pay / 100)])),
+        multipliers: Eclipse.MULTIPLIER_VALUES,
+        freeSpins: Eclipse.FREE_SPINS,
+        scattersForFree: Eclipse.SCATTERS_FOR_FREE,
+        scatterReels: Eclipse.SCATTER_REELS,
+        spins2Multiplier: Eclipse.SPINS2_MULTIPLIER,
+        super2Multiplier: Eclipse.SUPER2_MULTIPLIER,
+        maxWin: Eclipse.MAX_WIN,
+        /** What each way to play costs, in times the bet, by side. */
+        cost: Eclipse.COST,
+        /** A super spin or a purchase can't cost more than this, in ALL. */
+        maxFeatureCost: Eclipse.MAX_FEATURE_COST,
+        payoutRate: Eclipse.PAYOUT_RATE,
+        spins2PayoutRate: Eclipse.SPINS2_PAYOUT_RATE,
+        /** Coins per spin at a normal bet (the bet multiplier): a coin is a tenth of the bet. */
+        coinsPerBet: 10,
+      },
+    };
+  }
+
+  /**
+   * A paid spin with the free spins it gives, or free spins bought, settled at once; the page plays them back from
+   * what this returns. `profile` is the side played (SUN or MOON); `mode` a normal spin, a super spin (SPINS1,
+   * SPINS2) or a purchase (BUY, SUPER1, SUPER2). Anything but a normal spin can cost Eclipse.MAX_FEATURE_COST at most.
+   */
+  async eclipseSpin(actor: Actor, bet: number, profile: string = "SUN", mode: string = "NORMAL") {
+    if (!Eclipse.isProfile(profile)) throw new BadRequestException("Pick the Sun or the Moon.");
+    if (!Eclipse.isMode(mode)) throw new BadRequestException("Pick a normal spin, a super spin, or free spins to buy.");
+    if (mode !== "NORMAL" && bet * Eclipse.COST[profile][mode] > Eclipse.MAX_FEATURE_COST) {
+      throw new BadRequestException(`This costs more than ${formatAll(Eclipse.MAX_FEATURE_COST)}: pick a smaller bet.`);
+    }
+    let round: Eclipse.Round | null = null;
+    const result = await this.house.instant(
+      actor,
+      "eclipse",
+      bet,
+      Eclipse.BETS,
+      (betCents, draw) => {
+        round = Eclipse.play(draw, profile, mode);
+        return { payoutCents: Eclipse.winCents(betCents, round.win), record: { ...Eclipse.record(round), bet } };
+      },
+      mode === "NORMAL" ? undefined : (betCents) => Eclipse.costCents(betCents, profile, mode),
+    );
+    const played = round as unknown as Eclipse.Round;
+    return { id: result.id, balance: result.balance, bet, profile, mode, cost: result.stake, win: Eclipse.winCents(Math.round(bet * 100), played.win) / 100, round: Eclipse.record(played) };
   }
 
   // ——— Baccarat ———

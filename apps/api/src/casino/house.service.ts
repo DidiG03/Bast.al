@@ -15,9 +15,9 @@ type Tx = Prisma.TransactionClient;
 type Team = { ownerId: string | null; managerId: string | null; ownerRate: Prisma.Decimal; managerRate: Prisma.Decimal };
 
 /** The games played through here, with their round kind and how the day's ledger line counts them. */
-export type HouseGame = Extract<CasinoGame, "wheel" | "baccarat" | "hilo" | "tower" | "crash" | "candy" | "reef">;
-export const HOUSE_GAMES: readonly HouseGame[] = ["crash", "baccarat", "hilo", "wheel", "tower", "candy", "reef"];
-export const HOUSE_KINDS: Record<HouseGame, CasinoPlayKind> = { wheel: "WHEEL", baccarat: "BACCARAT", hilo: "HILO", tower: "TOWER", crash: "CRASH", candy: "CANDY", reef: "REEF" };
+export type HouseGame = Extract<CasinoGame, "wheel" | "baccarat" | "hilo" | "tower" | "crash" | "candy" | "reef" | "eclipse">;
+export const HOUSE_GAMES: readonly HouseGame[] = ["crash", "baccarat", "hilo", "wheel", "tower", "candy", "reef", "eclipse"];
+export const HOUSE_KINDS: Record<HouseGame, CasinoPlayKind> = { wheel: "WHEEL", baccarat: "BACCARAT", hilo: "HILO", tower: "TOWER", crash: "CRASH", candy: "CANDY", reef: "REEF", eclipse: "ECLIPSE" };
 const LEDGER_NAMES: Record<HouseGame, { name: string; one: string; many: string }> = {
   wheel: { name: "Money Wheel", one: "spin", many: "spins" },
   baccarat: { name: "Baccarat", one: "hand", many: "hands" },
@@ -26,8 +26,9 @@ const LEDGER_NAMES: Record<HouseGame, { name: string; one: string; many: string 
   crash: { name: "Crash", one: "round", many: "rounds" },
   candy: { name: "Sweet Bonanza 2500", one: "spin", many: "spins" },
   reef: { name: "Great Blue TM", one: "spin", many: "spins" },
+  eclipse: { name: "Twin Eclipse", one: "spin", many: "spins" },
 };
-const NAMES: Record<HouseGame, string> = { wheel: "Money Wheel", baccarat: "Baccarat", hilo: "Hi-Lo", tower: "Tower", crash: "Crash", candy: "Sweet Bonanza 2500", reef: "Great Blue TM" };
+const NAMES: Record<HouseGame, string> = { wheel: "Money Wheel", baccarat: "Baccarat", hilo: "Hi-Lo", tower: "Tower", crash: "Crash", candy: "Sweet Bonanza 2500", reef: "Great Blue TM", eclipse: "Twin Eclipse" };
 
 /** Each game has its own line per Player per day in their balance ledger. */
 export const houseLedgerLineId = (game: HouseGame, playerId: string, at: Date) => `${game}_${playerId}_${dayKey(at)}`;

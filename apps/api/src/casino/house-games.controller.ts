@@ -13,6 +13,7 @@ import { RolesGuard } from "../auth/roles.guard";
 import { Idempotent } from "../idempotency/idempotency.interceptor";
 import { SIDES as BACCARAT_SIDES } from "./baccarat";
 import { MODES as CANDY_MODES } from "./candy";
+import { MODES as ECLIPSE_MODES, PROFILES as ECLIPSE_PROFILES } from "./eclipse";
 import { GUESSES } from "./hilo";
 import { HouseGamesService } from "./house-games.service";
 import { LEVELS } from "./tower";
@@ -45,6 +46,18 @@ class ReefSpinDto extends StakeDto {
   @Min(1)
   @Max(25)
   lines?: number;
+}
+
+class EclipseSpinDto extends StakeDto {
+  @ApiProperty({ enum: ECLIPSE_PROFILES, required: false, description: "The side played: SUN (free spins more often, smaller) or MOON (rarer, bigger). SUN when left out." })
+  @IsOptional()
+  @IsIn([...ECLIPSE_PROFILES])
+  profile?: string;
+
+  @ApiProperty({ enum: ECLIPSE_MODES, required: false, description: "A normal spin (default), a super spin, or free spins to buy" })
+  @IsOptional()
+  @IsIn([...ECLIPSE_MODES])
+  mode?: string;
 }
 
 class BaccaratDto extends StakeDto {
@@ -132,6 +145,20 @@ export class HouseGamesController {
   @Idempotent()
   reefSpin(@CurrentActor() actor: Actor, @Body() body: ReefSpinDto) {
     return this.games.reefSpin(actor, body.bet, body.lines ?? 25);
+  }
+
+  @Get("eclipse")
+  @Roles(Role.PLAYER)
+  eclipseState(@CurrentActor() actor: Actor) {
+    return this.games.eclipseState(actor);
+  }
+
+  @Post("eclipse/spin")
+  @Roles(Role.PLAYER)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @Idempotent()
+  eclipseSpin(@CurrentActor() actor: Actor, @Body() body: EclipseSpinDto) {
+    return this.games.eclipseSpin(actor, body.bet, body.profile ?? "SUN", body.mode ?? "NORMAL");
   }
 
   @Get("baccarat")

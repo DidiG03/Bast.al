@@ -98,8 +98,21 @@ function outsideBoxes(a: Point, b: Point, boxes: Box[]): Array<[number, number]>
 }
 
 /** How the reels move at each pace (pixi-reels speed profiles, on top of its NORMAL). */
-type Pace = "quick" | "classic" | "steady";
-const PACES: Record<Pace, { speed: Record<string, unknown>; tease: { stagger: number; duration: number }; drive?: { accelFrames: number; decelFrames: number; jerkFrames?: number } }> = {
+type Pace = "quick" | "classic" | "steady" | "streak";
+type PaceConfig = {
+  speed: Record<string, unknown>;
+  tease: { stagger: number; duration: number };
+  drive?: { accelFrames: number; decelFrames: number; jerkFrames?: number };
+  /** How long the spinning symbols' smear is, as a share of a cell's height. Default 0.1. */
+  blur?: number;
+  /** The symbols coming in to land arrive sharp, the ones they push off still smeared. */
+  sharpLanding?: boolean;
+  /** The landing's overshoot as two legs, ms each: out past the stop easing off, then back, easing in and out. */
+  landing?: { out: number; back: number };
+  /** Before it drops, each reel lifts by `lift` of a cell over `up` ms, easing off, and falls back over `down` ms. */
+  windUp?: { lift: number; up: number; down: number };
+};
+const PACES: Record<Pace, PaceConfig> = {
   // The reels stop one after another in about a second once the result is in.
   quick: { speed: { stopDelay: 110, bounceDistance: 40, bounceDuration: 320, minimumSpinTime: 350 }, tease: { stagger: 250, duration: 700 } },
   // A slower, heavier spin: the reels run a while, then stop one by one about a third of a second apart, with a fuller bounce.
@@ -127,6 +140,28 @@ const PACES: Record<Pace, { speed: Record<string, unknown>; tease: { stagger: nu
     // Speed changes are eased, not stepped: up to full speed in about a third of a second, down to the stop's crawl in about half.
     drive: { accelFrames: 20, decelFrames: 32, jerkFrames: 160 },
   },
+  // Twin Eclipse: fast reels in long streaks. Each reel, a beat after the one before, lifts a third of a cell, falls
+  // back and shoots down, smeared within a moment. It runs at half a cell a frame; as it stops, the symbols it lands on
+  // come in sharp at half that, the reel runs straight past its stop by a fifth of a cell, and settles back. The reels
+  // stop about a third of a second apart. Measured off the owner's recordings, frame by frame.
+  streak: {
+    speed: {
+      spinDelay: 145,
+      spinSpeed: 64,
+      stopDelay: 310,
+      accelerationDuration: 80,
+      bounceDistance: 24,
+      bounceDuration: 165,
+      minimumSpinTime: 850,
+      stop: { spinSpeed: 34 },
+    },
+    tease: { stagger: 450, duration: 1300 },
+    drive: { accelFrames: 5, decelFrames: 14 },
+    blur: 0.28,
+    sharpLanding: true,
+    landing: { out: 72, back: 93 },
+    windUp: { lift: 0.36, up: 240, down: 140 },
+  },
 };
 
 /**
@@ -146,8 +181,11 @@ type Props = {
   scatter: string;
   /** How often each symbol shows while the reels spin (looks only). */
   weights: Partial<Record<string, number>>;
-  /** Draws a symbol's picture, `size` pixels square. The fruit slot's by default. */
-  draw?: (symbol: string, size: number) => HTMLCanvasElement;
+  /**
+   * Draws a symbol's picture, `size` pixels square, or `size` wide by `height` tall when the cells are wider than
+   * they are tall (see cellWidth). The fruit slot's by default.
+   */
+  draw?: (symbol: string, size: number, height?: number) => HTMLCanvasElement;
   /**
    * Sets winning symbols on fire while the wins show (Sizzling Hot): `draw` gives a symbol burning, in frame
    * `frame` of `frames`, `lit` (on red) while a line won across every reel is the win shown. Without it, winning
@@ -169,6 +207,25 @@ type Props = {
   spinSound?: { url: string; ms: number };
   /** Turbo: the reels spin fast and land as soon as the result is in; the recorded sound is cut short to match. */
   turbo?: boolean;
+  /** The bar between reels, in cell pixels (a cell is 128): 10 unless set. Read once, as the reels are made. */
+  gap?: number;
+  /**
+   * How wide a cell is, in cell pixels (a cell is 128 tall): 128, square, unless set. Wider cells give wide symbols
+   * room to be drawn bigger. Read once, as the reels are made.
+   */
+  cellWidth?: number;
+  /**
+   * Symbols drawn bigger than their cell once landed, by this factor (1.12: 12% bigger), spilling a little into the
+   * cells round them; the reel's edges still crop them. Their pictures are drawn at that size, so they stay sharp.
+   * While the reels spin they show at the cell's size. Read once, as the reels are made.
+   */
+  oversize?: Partial<Record<string, number>>;
+  /**
+   * Room drawn above and below the reels, in cell pixels, for oversized symbols to show past the reels' top and
+   * bottom edges once landed (they're lifted above the reels' clip then). The canvas hangs over its box by this much,
+   * so the box's own overflow must show it. 0 unless set. Read once, as the reels are made.
+   */
+  bleed?: number;
   onReady(): void;
   /** The reels can't be drawn here (no WebGL, say); the page shows a plain grid instead. */
   onFailed(): void;
@@ -189,7 +246,7 @@ export const REEL_SPIN_SOUND = { url: "/casino/sounds/reel-spin.m4a", ms: 3190 }
  * How long the reels take to come to rest once they have the result, ms, at each pace: the result is held back
  * until this long before the spin sound ends. Measured to start with, then what the last spin took on this device.
  */
-const landingTime: Record<Pace, number> = { quick: 870, classic: 1960, steady: 3000 };
+const landingTime: Record<Pace, number> = { quick: 870, classic: 1960, steady: 3000, streak: 1800 };
 
 /** How long the reels keep drawing after the last thing on them stops, so a tween easing out finishes. */
 const SETTLE_MS = 300;
@@ -226,7 +283,7 @@ function motionFor(app: Application): Motion {
   return motion;
 }
 
-export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({ grid, symbols, scatter, weights, draw: drawPicture = drawFruit, burn, instant, pace = "quick", smear = true, look = "glow", spinSound, turbo = false, onReady, onFailed }, ref) {
+export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({ grid, symbols, scatter, weights, draw: drawPicture = drawFruit, burn, instant, pace = "quick", smear = true, look = "glow", spinSound, turbo = false, gap = GAP, cellWidth = CELL, oversize, bleed = 0, onReady, onFailed }, ref) {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<{
     app: Application;
@@ -296,7 +353,7 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
     let disposed = false;
     let teardown = () => undefined as void;
     (async () => {
-      const [{ Application, CanvasSource, Container, Graphics, Sprite, Text, Texture }, { ReelSetBuilder, SpriteSymbol, SpeedPresets, SpinTextureCache, StaticSpinSymbol, WinPresenter, anticipationForScatters, prewarmSpinTextures }] = await Promise.all([
+      const [{ Application, CanvasSource, Container, Graphics, Sprite, Text, Texture }, { ReelSetBuilder, ReelSymbol, SpriteSymbol, SpeedPresets, SpinTextureCache, StartPhase, StaticSpinSymbol, StopPhase, WinPresenter, anticipationForScatters, prewarmSpinTextures, replaceStep, step }] = await Promise.all([
         import("pixi.js"),
         import("pixi-reels"),
       ]);
@@ -307,8 +364,8 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
       // Phones overheat if every frame is at full retina while fire and wins run; keep them sharper on desktop only.
       const phone = typeof window !== "undefined" && (window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 760);
       await app.init({
-        width: reels * CELL + (reels - 1) * GAP,
-        height: rows * CELL,
+        width: reels * cellWidth + (reels - 1) * gap,
+        height: rows * CELL + bleed * 2,
         backgroundAlpha: 0,
         antialias: !phone,
         resolution: Math.min(window.devicePixelRatio || 1, phone ? 1.25 : 2),
@@ -321,21 +378,80 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
       // Drawn at twice the cell size for sharp screens, and declared at the cell's own size, so a
       // symbol always fits its cell, even one the reels haven't resized.
       const textures = Object.fromEntries(
-        symbols.map((symbol) => [symbol, new Texture({ source: new CanvasSource({ resource: drawPicture(symbol, CELL * SHARPNESS), resolution: SHARPNESS }) })]),
+        symbols.map((symbol) => [symbol, new Texture({ source: new CanvasSource({ resource: cellWidth === CELL ? drawPicture(symbol, CELL * SHARPNESS) : drawPicture(symbol, cellWidth * SHARPNESS, CELL * SHARPNESS), resolution: SHARPNESS }) })]),
       );
       // While a reel spins its symbols are smeared up and down, like real reels going round, and sharp again as it
       // stops. The smeared pictures are made once, here, so the first spin doesn't stall making them.
-      const spinTextures = new SpinTextureCache({ renderer: app.renderer, blur: { strength: CELL * 0.1 } });
+      const spinTextures = new SpinTextureCache({ renderer: app.renderer, blur: { strength: CELL * (PACES[pace].blur ?? 0.1) } });
       const sprite = () => new SpriteSymbol({ textures });
-      if (smear) prewarmSpinTextures({ cache: spinTextures, ids: [...symbols], createSymbol: sprite, width: CELL, height: CELL });
+      // An oversized symbol: its picture, drawn bigger, centred on the cell in a holder the reels never rescale (they
+      // reset a symbol's own view on every reuse), so it overhangs the cell by the same amount on each side.
+      class OversizedSymbol extends ReelSymbol {
+        private readonly holder = new Container();
+        private readonly picture = new Sprite();
+        private readonly art: Record<string, InstanceType<typeof Texture>>;
+        private readonly grow: number;
+        /** The cell's size, kept so the picture can be fitted again once it has its texture. */
+        private cell = { width: 0, height: 0 };
+        constructor(options: { textures: Record<string, InstanceType<typeof Texture>>; grow: number }) {
+          super();
+          this.art = options.textures;
+          this.grow = options.grow;
+          this.picture.anchor.set(0.5);
+          this.holder.addChild(this.picture);
+          this.view.addChild(this.holder);
+        }
+        protected onActivate(symbolId: string) {
+          const texture = this.art[symbolId];
+          if (texture) this.picture.texture = texture;
+          // Sized before it had this texture (or with the empty one), its scale is wrong: fit it again.
+          if (this.cell.width > 0) this.fit();
+        }
+        protected onDeactivate() {
+          this.stopAnimation();
+        }
+        resize(width: number, height: number) {
+          this.cell = { width, height };
+          this.fit();
+        }
+        private fit() {
+          this.holder.position.set(this.cell.width / 2, this.cell.height / 2);
+          this.picture.width = this.cell.width * this.grow;
+          this.picture.height = this.cell.height * this.grow;
+        }
+        playWin() {
+          return new Promise<void>((resolve) => {
+            this.gsap.to(this.holder.scale, { x: 1.08, y: 1.08, duration: 0.15, yoyo: true, repeat: 1, ease: "power2.inOut", onComplete: () => resolve() });
+          });
+        }
+        stopAnimation() {
+          this.gsap.killTweensOf(this.holder.scale);
+          this.holder.scale.set(1, 1);
+        }
+      }
+      // Oversized pictures, drawn at their bigger size so they're sharp once grown. The resolution stays a whole
+      // number: at a fractional one PixiJS resizes the canvas to match, and resizing a canvas wipes what's on it.
+      const bigTextures = Object.fromEntries(
+        Object.entries(oversize ?? {}).flatMap(([symbol, grow]) =>
+          grow && symbols.includes(symbol)
+            ? [[symbol, new Texture({ source: new CanvasSource({ resource: drawPicture(symbol, Math.round(cellWidth * SHARPNESS * grow), Math.round(CELL * SHARPNESS * grow)), resolution: SHARPNESS }) })]]
+            : [],
+        ),
+      );
+      const innerFor = (symbol: string) => {
+        const grow = oversize?.[symbol];
+        return grow && bigTextures[symbol] ? () => new OversizedSymbol({ textures: bigTextures, grow }) : sprite;
+      };
+      if (smear) prewarmSpinTextures({ cache: spinTextures, ids: [...symbols], createSymbol: sprite, width: cellWidth, height: CELL });
       const builder = new ReelSetBuilder()
         .reels(reels)
         .visibleCells(rows)
-        .symbolSize(CELL, CELL)
-        .symbolGap(GAP, 0)
+        .symbolSize(cellWidth, CELL)
+        .symbolGap(gap, 0)
         .symbols((registry) => {
           for (const symbol of symbols) {
-            if (smear) registry.register(symbol, StaticSpinSymbol, { createInner: sprite, cache: spinTextures, blurRampMs: 120 });
+            if (smear) registry.register(symbol, StaticSpinSymbol, { createInner: innerFor(symbol), cache: spinTextures, blurRampMs: 120 });
+            else if (oversize?.[symbol] && bigTextures[symbol]) registry.register(symbol, OversizedSymbol, { textures: bigTextures, grow: oversize[symbol]! });
             else registry.register(symbol, SpriteSymbol, { textures });
           }
         })
@@ -345,9 +461,72 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
         .speed("turbo", { ...SpeedPresets.TURBO, stopDelay: 90 })
         .initialFrame(grid.map((column) => ({ visible: column })))
         .ticker(app.ticker);
+      // Oversized symbols, once landed, are lifted above the reels' clip (and every other symbol), so they overhang
+      // the cells round them whole and, with bleed, the reels' top and bottom edges too.
+      const lifted = Object.keys(oversize ?? {}).filter((symbol) => symbols.includes(symbol));
+      if (lifted.length > 0) builder.symbolData(Object.fromEntries(lifted.map((symbol) => [symbol, { zIndex: 10, unmask: true }])));
+      // A landing shaped as two legs: out past the stop, easing off, then back to it, easing in and out.
+      // A wind-up: before it drops, the reel lifts and falls back (in place of pixi-reels' own small step back). Should
+      // the start be cut short, the reel is put back where it rests.
+      const windUp = PACES[pace].windUp;
+      if (windUp) {
+        builder.phases((factory) =>
+          factory.register("start", StartPhase, {
+            steps: (steps) =>
+              replaceStep(
+                steps,
+                "pull",
+                step("pull", ({ gsap, container, main, signal }) => {
+                  const base = container[main];
+                  const lift = gsap
+                    .timeline({ onComplete: () => void (container[main] = base) })
+                    .to(container, { [main]: base - windUp.lift * CELL, duration: windUp.up / 1000, ease: "sine.out" })
+                    .to(container, { [main]: base, duration: windUp.down / 1000, ease: "power2.in" });
+                  signal.addEventListener("abort", () => {
+                    lift.kill();
+                    container[main] = base;
+                  });
+                  return lift;
+                }),
+              ),
+          }),
+        );
+      }
+      const landing = PACES[pace].landing;
+      if (landing) {
+        builder.phases((factory) =>
+          factory.register("stop", StopPhase, {
+            steps: (steps) =>
+              replaceStep(
+                steps,
+                "bounce",
+                step("bounce", (ctx) =>
+                  ctx.phase.bounce({
+                    animation: ({ gsap, container, main, base, distance }) =>
+                      gsap
+                        .timeline()
+                        .to(container, { [main]: base + distance, duration: landing.out / 1000, ease: "power2.out" })
+                        .to(container, { [main]: base, duration: landing.back / 1000, ease: "sine.inOut" }),
+                  }),
+                ),
+              ),
+          }),
+        );
+      }
       const drive = PACES[pace].drive;
       const reelSet = (drive ? builder.motionModel("drive", drive) : builder).build();
+      // The symbols a stopping reel lands on come in sharp: each one the reel puts in place while stopping drops its smear.
+      if (smear && PACES[pace].sharpLanding) {
+        for (const reel of reelSet.reels) {
+          reel.events.on("symbol:created", (_symbol: string, index: number) => {
+            const symbol = reel.symbols[index];
+            if (reel.isStopping && symbol instanceof StaticSpinSymbol) symbol.onReelAnticipationStart();
+          });
+        }
+      }
       app.stage.addChild(reelSet);
+      // Everything on the stage sits below the strip left for bleed, so cell bounds still line up with what's drawn.
+      app.stage.position.y = bleed;
 
       // A symbol filling a reel: its picture, big and stretched tall, on a glowing gold-framed panel the height of the reel.
       const expanded = new Container();
@@ -684,6 +863,13 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
       app.canvas.classList.add("slot-canvas");
       app.canvas.style.width = "100%";
       app.canvas.style.height = "auto";
+      if (bleed > 0) {
+        // The strips above and below hang outside the box, so the reels themselves fill it as before. A margin's
+        // percentage is of the box's width, the canvas's own width here.
+        const hang = `calc(-100% * ${bleed} / ${reels * cellWidth + (reels - 1) * gap})`;
+        app.canvas.style.marginTop = hang;
+        app.canvas.style.marginBottom = hang;
+      }
       host.current.appendChild(app.canvas);
       engine.current = {
         app,

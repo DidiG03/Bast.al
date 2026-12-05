@@ -11,14 +11,14 @@ import { getT } from "../../../lib/i18n/server";
 import { HelpTip } from "../../../components/help-tip";
 import { auditLabel, auditParties } from "../../../lib/audit";
 
-function dateLabel(value: string) {
-  return getT().date(value, { dateStyle: "medium", timeStyle: "short" });
+function dateLabel(value: string, i18n: Awaited<ReturnType<typeof getT>>) {
+  return i18n.date(value, { dateStyle: "medium", timeStyle: "short" });
 }
 
 const STATUS_NAMES: Record<string, string> = { ACTIVE: msg("Active"), SUSPENDED: msg("Suspended") };
 
 export default async function ReportsPage() {
-  const i18n = getT();
+  const i18n = await getT();
   const { t, tn, ts } = i18n;
   const { getToken, userId } = await auth();
   if (!userId) redirect("/sign-in");
@@ -121,7 +121,7 @@ export default async function ReportsPage() {
                     <span className="muted">{auditParties(entry, i18n)}</span>
                   </div>
                   <time className="muted" dateTime={entry.createdAt}>
-                    {dateLabel(entry.createdAt)}
+                    {dateLabel(entry.createdAt, i18n)}
                   </time>
                 </div>
               ))}
@@ -146,7 +146,7 @@ export default async function ReportsPage() {
           </p>
         </div>
         <span className="muted report-updated">
-          {t("Updated {when}", { when: dateLabel(report.generatedAt) })}
+          {t("Updated {when}", { when: dateLabel(report.generatedAt, i18n) })}
         </span>
       </div>
 

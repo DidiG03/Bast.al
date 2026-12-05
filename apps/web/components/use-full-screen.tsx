@@ -25,7 +25,7 @@ const MIN_SPILL = 16;
  * expands over the whole page instead ("page", styled by the game's CSS).
  * Esc leaves either.
  */
-export function useFullScreen<T extends HTMLElement>(): { ref: RefObject<T>; mode: FullScreenMode; toggle(): Promise<void> } {
+export function useFullScreen<T extends HTMLElement>(): { ref: RefObject<T | null>; mode: FullScreenMode; toggle(): Promise<void> } {
   const ref = useRef<T>(null);
   const [mode, setMode] = useState<FullScreenMode>("off");
   useEffect(() => {

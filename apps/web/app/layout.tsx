@@ -22,11 +22,11 @@ export const viewport: Viewport = {
 };
 export const dynamic = "force-dynamic";
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const cookieTheme = cookies().get("bastal-theme")?.value;
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const cookieTheme = (await cookies()).get("bastal-theme")?.value;
   // No saved choice means the page follows the device's light or dark setting.
   const initialTheme: Theme | null = cookieTheme === "light" || cookieTheme === "dark" ? cookieTheme : null;
-  const lang = getLang();
+  const lang = await getLang();
 
   return (
     <html lang={lang} data-theme={initialTheme ?? undefined}>

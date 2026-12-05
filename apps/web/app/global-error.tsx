@@ -28,7 +28,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
               {t("Try again")}
             </button>
             {/* A full page load on purpose: the app's own navigation isn't running. */}
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            { }
             <a href="/dashboard" style={{ padding: "10px 16px", borderRadius: 8, border: "1px solid #34343a", color: "#ededef", textDecoration: "none" }}>
               {t("Go to overview")}
             </a>

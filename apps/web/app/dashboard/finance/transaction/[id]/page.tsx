@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 import { formatMoney } from "../../../../../lib/format";
 import { apiFetch, transactionLabel, type TransactionDetails } from "../../../../../lib/api";
 import { useI18n } from "../../../../../components/i18n-provider";
@@ -13,7 +14,8 @@ import { HelpTip } from "../../../../../components/help-tip";
 
 const STATUS: Record<string, string> = { APPROVED: msg("Approved"), PENDING: msg("Pending"), REJECTED: msg("Rejected") };
 
-export default function TransactionDetailsPage({ params }: { params: { id: string } }) {
+export default function TransactionDetailsPage() {
+  const params = useParams<{ id: string }>();
   const { getToken } = useAuth();
   const { t, ts, date } = useI18n();
   const [entry, setEntry] = useState<TransactionDetails | null>(null);

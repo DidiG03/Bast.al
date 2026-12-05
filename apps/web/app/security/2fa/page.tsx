@@ -8,7 +8,7 @@ import { getT } from "../../../lib/i18n/server";
 import { BrandMark } from "../../../components/brand-mark";
 
 export default async function TwoFactorPage() {
-  const { t } = getT();
+  const { t } = await getT();
   const { getToken, userId } = await auth();
   if (!userId) redirect("/sign-in");
   const token = await getToken();

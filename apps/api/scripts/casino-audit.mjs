@@ -538,8 +538,8 @@ section("Sizzling Hot (exact, every reel stop)");
   }
 }
 
-// ——— Candy Cascade ———
-section("Candy Cascade (simulated: cascades and free spins have no closed form)");
+// ——— Sweet Bonanza 2500 ———
+section("Sweet Bonanza 2500 (simulated: cascades and free spins have no closed form)");
 {
   const draw = seeded(58);
   const rounds = N(2_000_000);
@@ -552,14 +552,14 @@ section("Candy Cascade (simulated: cascades and free spins have no closed form)"
     paid += x;
     sq += x * x;
     if (round.capped) capped++;
-    if (round.win > Candy.MAX_WIN * 100) flag("BUG", "Candy Cascade", `a round paid ${round.win / 100}× the stake, over the ${Candy.MAX_WIN}× cap.`);
+    if (round.win > Candy.MAX_WIN * 100) flag("BUG", "Sweet Bonanza 2500", `a round paid ${round.win / 100}× the stake, over the ${Candy.MAX_WIN}× cap.`);
   }
   const mean = paid / rounds;
   const se = Math.sqrt(Math.max(sq / rounds - mean * mean, 0) / rounds);
   console.log(`  ${rounds.toLocaleString()} rounds: ${pct(mean)} ± ${pct(se)} (the rules say ${Candy.PAYOUT_RATE}%), ${capped} reached the cap`);
   // Above 85% by more than 4 standard errors: a leak.
-  if (mean - 4 * se > 0.85) flag("LEAK", "Candy Cascade", `pays back ${pct(mean)} ± ${pct(se)}.`);
-  checkSim("Candy Cascade", "the stated payout rate", paid, rounds, sq, rounds, Candy.PAYOUT_RATE / 100);
+  if (mean - 4 * se > 0.85) flag("LEAK", "Sweet Bonanza 2500", `pays back ${pct(mean)} ± ${pct(se)}.`);
+  checkSim("Sweet Bonanza 2500", "the stated payout rate", paid, rounds, sq, rounds, Candy.PAYOUT_RATE / 100);
 }
 {
   // The special bets and bought free spins: each against what it costs.
@@ -576,7 +576,7 @@ section("Candy Cascade (simulated: cascades and free spins have no closed form)"
     const mean = paid / rounds;
     const se = Math.sqrt(Math.max(sq / rounds - mean * mean, 0) / rounds);
     console.log(`  ${mode.padEnd(6)} ${rounds.toLocaleString()} rounds at ${Candy.COST[mode]}× the bet: ${pct(mean)} ± ${pct(se)}`);
-    if (mean - 4 * se > 0.85) flag("LEAK", "Candy Cascade", `${mode} pays back ${pct(mean)} ± ${pct(se)} of what it costs.`);
+    if (mean - 4 * se > 0.85) flag("LEAK", "Sweet Bonanza 2500", `${mode} pays back ${pct(mean)} ± ${pct(se)} of what it costs.`);
   }
 }
 

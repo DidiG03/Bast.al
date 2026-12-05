@@ -39,7 +39,9 @@ const GAME_NAMES: Record<CasinoGameKey, string> = {
   hilo: "Hi-Lo",
   wheel: "Money Wheel",
   tower: "Tower",
-  candy: "Candy Cascade",
+  candy: "Sweet Bonanza 2500",
+  reef: "Great Blue TM",
+  eclipse: "Twin Eclipse",
 };
 
 export function PlayerActivityView({ data }: { data: PlayerActivity }) {

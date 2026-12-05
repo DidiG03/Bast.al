@@ -896,8 +896,8 @@ export type CasinoFreeSpins = { remaining: number; bet: number };
 /** The Player's Casino: whether they can play (`closed` says why not), the rules, and where they stand. */
 /** Every Casino game, by the key its switches use (the API's CASINO_GAMES). */
 export type CasinoGame = "slot" | "book" | "roulette" | "blackjack" | "penalty" | "mines" | "plinko" | "dice" | "keno" | "coinflip" | "scratch" | HouseGameKey;
-/** Crash, Baccarat, Hi-Lo, Money Wheel, Tower and Candy Cascade. */
-export type HouseGameKey = "crash" | "baccarat" | "hilo" | "wheel" | "tower" | "candy";
+/** Crash, Baccarat, Hi-Lo, Money Wheel, Tower and Sweet Bonanza 2500. */
+export type HouseGameKey = "crash" | "baccarat" | "hilo" | "wheel" | "tower" | "candy" | "reef" | "eclipse";
 
 export type CasinoState = {
   /** Why the slot can't be played (the Casino's reason, or the slot being off), or null. */
@@ -1527,7 +1527,7 @@ export type WheelRecord = { game: "wheel"; risk: WheelRisk; segment: number; mul
 export type WheelState = HouseBasics<WheelRecord> & { game: { name: string; bets: number[]; risks: WheelRisk[]; wheels: Record<WheelRisk, number[]> } };
 export type WheelSpin = { id: string; balance: number; risk: WheelRisk; segment: number; multiplier: number; bet: number; win: number };
 
-/** Candy Cascade's candies, as the API names them; "X5" and so on are multiplier candies. */
+/** Sweet Bonanza 2500's candies, as the API names them; "X5" and so on are multiplier candies. */
 export type CandyPaying = "HEART" | "STAR" | "MOON" | "GEM" | "ORANGE" | "LEMON" | "MINT" | "GRAPE" | "PEACH";
 export type CandyCell = CandyPaying | "LOLLIPOP" | `X${number}`;
 /** A board is 30 candies, column by column, top to bottom: (column, row) is at column * rows + row. */
@@ -1539,7 +1539,16 @@ export type CandySpinPlay = { free: boolean; steps: CandyStep[]; scatters: numbe
 /** A normal spin, the Special Bet (25% more, more lollipops), or free spins bought outright (normal, super 1 or super 2). */
 export type CandyMode = "NORMAL" | "ANTE1" | "ANTE2" | "SPINS1" | "SPINS2" | "BUY" | "SUPER1" | "SUPER2";
 /** `bought`: the free spins bought outright (10), before any won again; 0 for a paid spin, whose spins[0] is the paid one. */
-export type CandyRound = { mode: CandyMode | "SUPER" | "ANTE"; bought: number; win: number; capped: boolean; freeSpins: number; spins: CandySpinPlay[] };
+export type CandyRound = {
+  mode: CandyMode | "SUPER" | "ANTE";
+  bought: number;
+  win: number;
+  capped: boolean;
+  freeSpins: number;
+  spins: CandySpinPlay[];
+  /** A bought round: the board shown before the free spins, with the lollipops that give them (it pays nothing). */
+  intro?: CandyCell[];
+};
 /** A round as the history keeps it: what it paid, in times the bet, how many free spins it had, and how it was played. */
 /** `mode` "SUPER": super free spins (never below 5×) from before super free spins 1 and 2; "ANTE": the old Special Bet (25% more). */
 export type CandyRecord = { game: "candy"; win: number; freeSpins: number; capped: boolean; mode?: CandyMode | "SUPER" | "ANTE"; bet?: number };
@@ -1572,6 +1581,94 @@ export type CandyState = HouseBasics<CandyRecord> & {
 };
 /** `cost`: what the round cost (the bet, or more for the Special Bet and bought free spins). */
 export type CandySpinResult = { id: string; balance: number; bet: number; mode?: CandyMode; cost?: number; win: number; round: CandyRound };
+
+/** Great Blue TM's symbols, as the API names them: MANTA is drawn as the orca, OCTOPUS as the shark, CRAB as the starfish, SHELL as the pearl shell. */
+export type ReefSymbol = "MANTA" | "TURTLE" | "SHELL" | "OCTOPUS" | "CRAB" | "ACE" | "QUEEN" | "TEN" | "NINE";
+/** A round's one spin; wins are in times the bet. */
+export type ReefSpinPlay = {
+  grid: ReefSymbol[][];
+  stops: number[];
+  lines: Array<{ line: number; symbol: ReefSymbol; count: number; win: number }>;
+  win: number;
+};
+/** `lines`: how many lines the round played, from the first (older rounds played all 25 and don't say). */
+export type ReefRound = { win: number; capped: boolean; lines?: number; spins: ReefSpinPlay[] };
+/** A past round's headline: its win (in times the bet on all lines) and how many lines it played. Great Blue TM has no free spins or bonus. */
+export type ReefRecord = { game: "reef"; win: number; capped: boolean; lines: number };
+export type ReefState = HouseBasics<ReefRecord> & {
+  game: {
+    name: string;
+    bets: number[];
+    reels: number;
+    rows: number;
+    lines: number;
+    symbols: ReefSymbol[];
+    lineShapes: number[][];
+    /** In line bets: [2, 3, 4, 5] of a kind. */
+    linePays: Record<ReefSymbol, [number, number, number, number]>;
+    maxWin: number;
+    payoutRate: number;
+  };
+};
+/** `bet` is the bet on all the lines; `cost` what this spin cost, `lines` of them at a line bet each. */
+export type ReefSpinResult = { id: string; balance: number; bet: number; lines: number; cost: number; win: number; round: ReefRound };
+
+/** Twin Eclipse's symbols, as the API names them. XWILD is the eclipse, the expanding wild; SCATTER lands on reels 1, 3 and 5. */
+export type EclipsePaying = "ORB" | "PLANET" | "COMET" | "STAR" | "HOURGLASS" | "ACE" | "KING" | "QUEEN" | "JACK" | "TEN";
+export type EclipseCell = EclipsePaying | "WILD" | "XWILD" | "SCATTER";
+/** The side played: the Sun (free spins more often, smaller) or the Moon (rarer, bigger). */
+export type EclipseProfile = "SUN" | "MOON";
+/** A normal spin, super spins 1 and 2 (the special bets), or free spins bought: standard, super 1 or super 2. */
+export type EclipseMode = "NORMAL" | "SPINS1" | "SPINS2" | "BUY" | "SUPER1" | "SUPER2";
+/** An eclipse filling a reel: its multiplier, and whether it landed on this spin (`row`: where) or stays from an earlier free spin. */
+export type EclipseFill = { reel: number; multiplier: number; fresh: boolean; row?: number };
+/** A paying line: `base` before the multiplier (the expanded eclipses' on it, added up; 1 for none). Amounts in times the bet. */
+export type EclipseLine = { line: number; symbol: EclipsePaying | "WILD"; count: number; base: number; multiplier: number; win: number };
+/** One spin of a round: how the reels landed (grid[reel][row]; reels a sticky eclipse holds show XWILD), and what filled and paid. */
+export type EclipseSpinPlay = {
+  free: boolean;
+  landed: EclipseCell[][];
+  eclipses: EclipseFill[];
+  /** Eclipses that landed and didn't fill their reel (no win for them): they stand in as wilds with no multiplier. */
+  idle: Array<{ reel: number; row: number }>;
+  scatters: number;
+  lines: EclipseLine[];
+  win: number;
+  freeSpinsWon: number;
+};
+/** `bought`: free spins bought outright (no paid spin first). Amounts in times the bet. */
+export type EclipseRound = { profile: EclipseProfile; mode: EclipseMode; bought: boolean; win: number; capped: boolean; freeSpins: number; spins: EclipseSpinPlay[] };
+export type EclipseRecord = { game: "eclipse"; win: number; freeSpins: number; capped: boolean; mode: EclipseMode; profile: EclipseProfile; bet: number };
+export type EclipseState = HouseBasics<EclipseRecord> & {
+  game: {
+    name: string;
+    bets: number[];
+    reels: number;
+    rows: number;
+    lines: number;
+    lineShapes: number[][];
+    paying: EclipsePaying[];
+    profiles: EclipseProfile[];
+    /** 3, 4 and 5 in a row, in times the bet; WILD for wilds alone (the eclipse pays the same). */
+    pays: Record<EclipsePaying | "WILD", [number, number, number]>;
+    multipliers: number[];
+    freeSpins: number;
+    scattersForFree: number;
+    scatterReels: number[];
+    spins2Multiplier: number;
+    super2Multiplier: Record<EclipseProfile, number>;
+    maxWin: number;
+    cost: Record<EclipseProfile, Record<EclipseMode, number>>;
+    maxFeatureCost: number;
+    payoutRate: number;
+    /** Super spins 2's own payout rate. Missing from an API older than the website. */
+    spins2PayoutRate?: number;
+    /** Coins per spin at a normal bet (the bet multiplier). Missing from an API older than the website. */
+    coinsPerBet?: number;
+  };
+};
+/** `cost`: what the round cost (the bet, or more for a super spin or a purchase). */
+export type EclipseSpinResult = { id: string; balance: number; bet: number; profile: EclipseProfile; mode: EclipseMode; cost: number; win: number; round: EclipseRound };
 
 export type BaccaratSide = "PLAYER" | "BANKER" | "TIE";
 export type BaccaratHand = { player: PlayingCard[]; banker: PlayingCard[]; playerTotal: number; bankerTotal: number; winner: BaccaratSide };

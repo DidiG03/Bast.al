@@ -13,6 +13,7 @@ import { RolesGuard } from "../auth/roles.guard";
 import { Idempotent } from "../idempotency/idempotency.interceptor";
 import { SIDES as BACCARAT_SIDES } from "./baccarat";
 import { MODES as CANDY_MODES } from "./candy";
+import { MODES as ECLIPSE_MODES, PROFILES as ECLIPSE_PROFILES } from "./eclipse";
 import { GUESSES } from "./hilo";
 import { HouseGamesService } from "./house-games.service";
 import { LEVELS } from "./tower";
@@ -34,6 +35,28 @@ class CandySpinDto extends StakeDto {
   @ApiProperty({ enum: CANDY_MODES, required: false, description: "A normal spin (default), the Special Bet, or free spins to buy" })
   @IsOptional()
   @IsIn([...CANDY_MODES])
+  mode?: string;
+}
+
+class ReefSpinDto extends StakeDto {
+  @ApiProperty({ required: false, minimum: 1, maximum: 25, description: "How many lines to play, from the first; all 25 when left out. `bet` is the bet on all 25 lines, and the spin costs lines/25 of it." })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(25)
+  lines?: number;
+}
+
+class EclipseSpinDto extends StakeDto {
+  @ApiProperty({ enum: ECLIPSE_PROFILES, required: false, description: "The side played: SUN (free spins more often, smaller) or MOON (rarer, bigger). SUN when left out." })
+  @IsOptional()
+  @IsIn([...ECLIPSE_PROFILES])
+  profile?: string;
+
+  @ApiProperty({ enum: ECLIPSE_MODES, required: false, description: "A normal spin (default), a super spin, or free spins to buy" })
+  @IsOptional()
+  @IsIn([...ECLIPSE_MODES])
   mode?: string;
 }
 
@@ -72,7 +95,7 @@ class CrashStartDto extends StakeDto {
 }
 
 /**
- * Money Wheel, Baccarat, Hi-Lo, Tower, Crash and Candy Cascade. Every move that touches the
+ * Money Wheel, Baccarat, Hi-Lo, Tower, Crash and Sweet Bonanza 2500. Every move that touches the
  * balance takes an Idempotency-Key, so a repeated request gets the first answer back.
  */
 @ApiTags("casino")
@@ -108,6 +131,34 @@ export class HouseGamesController {
   @Idempotent()
   candySpin(@CurrentActor() actor: Actor, @Body() body: CandySpinDto) {
     return this.games.candySpin(actor, body.bet, body.mode ?? "NORMAL");
+  }
+
+  @Get("reef")
+  @Roles(Role.PLAYER)
+  reefState(@CurrentActor() actor: Actor) {
+    return this.games.reefState(actor);
+  }
+
+  @Post("reef/spin")
+  @Roles(Role.PLAYER)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @Idempotent()
+  reefSpin(@CurrentActor() actor: Actor, @Body() body: ReefSpinDto) {
+    return this.games.reefSpin(actor, body.bet, body.lines ?? 25);
+  }
+
+  @Get("eclipse")
+  @Roles(Role.PLAYER)
+  eclipseState(@CurrentActor() actor: Actor) {
+    return this.games.eclipseState(actor);
+  }
+
+  @Post("eclipse/spin")
+  @Roles(Role.PLAYER)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @Idempotent()
+  eclipseSpin(@CurrentActor() actor: Actor, @Body() body: EclipseSpinDto) {
+    return this.games.eclipseSpin(actor, body.bet, body.profile ?? "SUN", body.mode ?? "NORMAL");
   }
 
   @Get("baccarat")

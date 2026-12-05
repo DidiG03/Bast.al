@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { formatMoney } from "../lib/format";
-import { formatDate, LANG_COOKIE, setBrowserLang, translate, translatePlural, translateServer, type Lang, type Vars } from "../lib/i18n/core";
+import { formatDate, LANG_COOKIE, setBrowserLang, setBrowserLangOverride, translate, translatePlural, translateServer, type Lang, type Vars } from "../lib/i18n/core";
 import { translateLeague } from "../lib/i18n/league";
 
 export type I18n = {
@@ -47,6 +47,20 @@ export function I18nProvider({ lang, children }: { lang: Lang; children: ReactNo
   if (typeof window !== "undefined") setBrowserLang(lang);
   const value = useMemo(() => make(lang), [lang]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+}
+
+const ENGLISH = make("en");
+
+/**
+ * Everything inside is in English whatever language the reader picked: the casino games. The site around them
+ * (menu, top bar) keeps the reader's language, and API errors shown while a game is open come in English too.
+ */
+export function EnglishOnly({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    setBrowserLangOverride("en");
+    return () => setBrowserLangOverride(null);
+  }, []);
+  return <I18nContext.Provider value={ENGLISH}>{children}</I18nContext.Provider>;
 }
 
 export function useI18n(): I18n {

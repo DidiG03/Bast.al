@@ -160,9 +160,14 @@ function spelledOut(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOpt
  * only; on the server every request can differ, so it's never set there.
  */
 let browserLang: Lang | null = null;
+/** A part of the site shown in one language whatever the reader picked (the casino games, in English); null when none is open. */
+let browserLangOverride: Lang | null = null;
 export function setBrowserLang(lang: Lang) {
   browserLang = lang;
 }
+export function setBrowserLangOverride(lang: Lang | null) {
+  browserLangOverride = lang;
+}
 export function currentBrowserLang(): Lang {
-  return browserLang ?? DEFAULT_LANG;
+  return browserLangOverride ?? browserLang ?? DEFAULT_LANG;
 }

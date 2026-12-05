@@ -233,7 +233,9 @@ export function RealtimeRefresh() {
     if (event.type !== "balance.changed" && event.type !== "bets.changed" && event.type !== "resync") return;
     // Every spin changes the balance. The games and the balance chip follow it live, and a whole
     // server render of the dashboard each time would stutter the reels, so in the casino it waits.
-    if (event.type === "balance.changed" && inCasino) {
+    // So does a resync (the live stream reconnects about once a minute) and a sports bet's change:
+    // nothing in a game needs them, and the refresh runs on the way out.
+    if (inCasino) {
       owed.current = true;
       return;
     }

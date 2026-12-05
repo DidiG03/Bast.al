@@ -1,0 +1,110 @@
+// Run with `npm test --workspace apps/api` (builds first). Great Blue TM's rules:
+// 25 lines that pay for the same symbol in a row from the first reel, with no
+// wild, scatter or bonus. The payout rate is measured by scripts/reef-rtp.mjs.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { LINES, LINE_PAYS, LINE_SHAPES, MAX_WIN, REEL_STRIPS, SYMBOLS, costCents, evaluate, isLines, land, play, record, spin, winCents } from "../dist/casino/reef.js";
+
+/** A grid from five columns written top to bottom: "M" orca (MANTA), "U" turtle, "O" shark, "R" starfish, "A" ace and so on. */
+const CODES = { M: "MANTA", U: "TURTLE", S: "SHELL", O: "OCTOPUS", R: "CRAB", A: "ACE", Q: "QUEEN", T: "TEN", N: "NINE" };
+const grid = (...columns) => columns.map((column) => [...column].map((code) => CODES[code]));
+const middle = (result) => result.lines.find((line) => line.line === 0);
+
+/** A repeatable random draw. */
+function seeded(start) {
+  let a = start >>> 0;
+  return (below) => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * below);
+  };
+}
+
+test("9 symbols, none of them wild or scatter", () => {
+  assert.deepEqual([...SYMBOLS], ["MANTA", "TURTLE", "SHELL", "OCTOPUS", "CRAB", "ACE", "QUEEN", "TEN", "NINE"]);
+  assert.ok(REEL_STRIPS.every((strip) => strip.every((symbol) => SYMBOLS.includes(symbol))));
+});
+
+test("25 different lines, each through one row of every reel", () => {
+  assert.equal(LINE_SHAPES.length, LINES);
+  assert.equal(new Set(LINE_SHAPES.map((shape) => shape.join(""))).size, LINES);
+  for (const shape of LINE_SHAPES) assert.ok(shape.length === 5 && shape.every((row) => row >= 0 && row <= 2));
+});
+
+test("a line pays for the same symbol in a row from the first reel", () => {
+  const three = evaluate(grid("QMT", "NMT", "QMA", "NAT", "QTT"));
+  assert.deepEqual([middle(three).symbol, middle(three).count, middle(three).win], ["MANTA", 3, LINE_PAYS.MANTA[1]]);
+  const five = evaluate(grid("QMT", "NMT", "QMA", "NMT", "QMN"));
+  assert.deepEqual([middle(five).count, middle(five).win], [5, LINE_PAYS.MANTA[3]]);
+});
+
+test("the pearl shell is a line symbol: 3 or more in a row from the left reel pay, 2 don't", () => {
+  const three = middle(evaluate(grid("QST", "NSA", "QST", "NAT", "QTN")));
+  assert.deepEqual([three.symbol, three.count, three.win], ["SHELL", 3, LINE_PAYS.SHELL[1]]);
+  assert.equal(middle(evaluate(grid("QST", "NSA", "QAT", "NQT", "QTN"))), undefined, "two shells pay nothing");
+  assert.equal(middle(evaluate(grid("QAT", "NSA", "QST", "NST", "QSN"))), undefined, "not from the left reel");
+  assert.ok(REEL_STRIPS.every((strip) => strip.includes("SHELL")), "on every reel");
+});
+
+test("two orcas or turtles pay, two cards don't, and a gap breaks the line", () => {
+  assert.equal(middle(evaluate(grid("QUT", "NUA", "QAT", "NQT", "QTN"))).win, LINE_PAYS.TURTLE[0]);
+  assert.equal(middle(evaluate(grid("QAT", "NAT", "QQT", "NQT", "QTN"))), undefined);
+  assert.equal(middle(evaluate(grid("QMT", "NAT", "QMT", "NMT", "QMN"))), undefined);
+});
+
+test("a spin's win is its lines added up, and never past the cap", () => {
+  const draw = seeded(11);
+  for (let i = 0; i < 20_000; i++) {
+    const round = play(draw);
+    const [spun] = round.spins;
+    assert.equal(round.spins.length, 1);
+    assert.equal(spun.win, spun.lines.reduce((sum, line) => sum + line.win, 0));
+    assert.ok(round.win <= MAX_WIN * LINES);
+  }
+});
+
+test("the reels land on their strips, and a record is in times the bet", () => {
+  const { grid: landed, stops } = land(seeded(5));
+  landed.forEach((column, reel) => column.forEach((symbol, row) => assert.equal(symbol, REEL_STRIPS[reel][(stops[reel] + row) % REEL_STRIPS[reel].length])));
+  const spun = spin(seeded(9));
+  const kept = record({ spins: [spun], win: spun.win, capped: false });
+  assert.equal(kept.win, spun.win / LINES);
+  assert.equal(winCents(5000, LINES * 3), 15000, "3 times a bet of 50");
+});
+
+test("fewer lines play only the first ones, and cost that many line bets", () => {
+  const draw = seeded(21);
+  for (let i = 0; i < 5_000; i++) {
+    const { grid: landed } = land(draw);
+    const all = evaluate(landed);
+    for (const lines of [1, 2, 7, 13, 24]) {
+      const few = evaluate(landed, lines);
+      assert.deepEqual(few.lines, all.lines.filter((won) => won.line < lines));
+      assert.equal(few.win, few.lines.reduce((sum, won) => sum + won.win, 0));
+    }
+  }
+  // Line 1 is the middle row: three orcas there pay on one line.
+  const middleOnly = evaluate(grid("QMT", "NMT", "QMA", "NAT", "QTT"), 1);
+  assert.deepEqual(middleOnly.lines.map((won) => [won.line, won.count]), [[0, 3]]);
+  assert.equal(costCents(5000, 25), 5000);
+  assert.equal(costCents(5000, 1), 200, "one line of a 50 bet is its line bet, 2");
+  assert.equal(costCents(250000, 13), 130000);
+  assert.ok([1, 25].every(isLines) && ![0, 26, 2.5, "5", null].some(isLines));
+  assert.throws(() => evaluate(landed(), 0), RangeError);
+  assert.throws(() => play(seeded(1), 26), RangeError);
+  assert.equal(record(play(seeded(3), 9), 9).lines, 9);
+});
+
+test("the cap is MAX_WIN times what the spin cost, whatever the lines", () => {
+  const draw = seeded(31);
+  for (let i = 0; i < 20_000; i++) {
+    const round = play(draw, 3);
+    assert.ok(round.win <= MAX_WIN * 3);
+  }
+});
+
+function landed() {
+  return land(seeded(2)).grid;
+}

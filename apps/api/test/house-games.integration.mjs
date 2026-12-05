@@ -1,4 +1,4 @@
-// Money Wheel, Baccarat, Hi-Lo, Tower, Crash and Candy Cascade, end to end against a real
+// Money Wheel, Baccarat, Hi-Lo, Tower, Crash and Sweet Bonanza 2500, end to end against a real
 // Postgres: each moves the balance with its round in one transaction, writes
 // the settlement journal and the day's ledger line for its game, keeps one
 // round in play at a time, settles abandoned rounds, and shows up in the
@@ -89,7 +89,7 @@ test("Money Wheel: the segment's multiplier is paid, in one go, with the ledger 
   assert.equal(await ledgerTotal(ana), await balanceOf(ana));
 });
 
-test("Candy Cascade: a spin and every free spin it gives are paid in one go, with the ledger and the journal", async () => {
+test("Sweet Bonanza 2500: a spin and every free spin it gives are paid in one go, with the ledger and the journal", async () => {
   // A draw that's random but repeatable, played until a spin wins something, so the payout is checked too.
   let seed = 12345;
   house.draw = (below) => {
@@ -106,12 +106,12 @@ test("Candy Cascade: a spin and every free spin it gives are paid in one go, wit
     paid += spin.win;
     assert.equal(spin.win, Math.floor(50 * 100 * spin.round.win) / 100, "the win is the round's multiple of the stake, to the cent");
     assert.ok(spin.round.win <= 5000);
-    assert.equal(spin.round.spins.length - 1, spin.round.freeSpins);
+    assert.equal(spin.round.spins.length, 1, "one spin, no free spins");
   }
   assert.ok(paid > 0, "some spin won");
   assert.equal(await balanceOf(ana), Math.round((before - spent + paid) * 100) / 100);
   assert.equal(spin.balance, await balanceOf(ana));
-  assert.equal((await line("candy", ana)).reason, "Candy Cascade: 40 spins");
+  assert.equal((await line("candy", ana)).reason, "Sweet Bonanza 2500: 40 spins");
   assert.equal(Number((await line("candy", ana)).amount), Math.round((paid - spent) * 100) / 100);
   assert.equal(await prisma.settlementEntry.count({ where: { casinoSpin: { kind: "CANDY" } } }), 40);
   const stored = await prisma.casinoSpin.findFirstOrThrow({ where: { kind: "CANDY" }, orderBy: { createdAt: "desc" } });
@@ -127,7 +127,52 @@ test("Candy Cascade: a spin and every free spin it gives are paid in one go, wit
   assert.equal(await ledgerTotal(ana), await balanceOf(ana));
 });
 
-test("Candy Cascade: special bets cost more per spin, and free spins are bought outright at bets up to 500", async () => {
+test("Great Blue TM: each paid spin is settled at once, one ledger line a day", async () => {
+  const before = await balanceOf(ana);
+  let spent = 0;
+  let paid = 0;
+  let spin;
+  for (let i = 0; i < 30; i++) {
+    spin = await games.reefSpin(ana, 50);
+    spent += 50;
+    paid += spin.win;
+    assert.equal(spin.win, Math.floor(50 * 100 * spin.round.win) / 100, "the win is the round's multiple of the bet, to the cent");
+    assert.equal(spin.round.spins.length, 1, "one spin, no free spins");
+  }
+  assert.equal(await balanceOf(ana), Math.round((before - spent + paid) * 100) / 100);
+  assert.equal(spin.balance, await balanceOf(ana));
+  assert.equal((await line("reef", ana)).reason, "Great Blue TM: 30 spins");
+  assert.equal(await prisma.settlementEntry.count({ where: { casinoSpin: { kind: "REEF" } } }), 30);
+  const stored = await prisma.casinoSpin.findFirstOrThrow({ where: { kind: "REEF" }, orderBy: { createdAt: "desc" } });
+  assert.equal(stored.house.game, "reef");
+  const state = await games.reefState(ana);
+  assert.equal(state.recent[0].round.game, "reef");
+  assert.ok(!("spins" in state.recent[0].round));
+  assert.equal(state.game.lineShapes.length, 25);
+  await assert.rejects(games.reefSpin(ana, 75), /costs 50.00, 100.00/);
+
+  // Fewer lines: 5 of them at a bet of 50 (a line bet of 2) cost 10, and only those 5 can win.
+  for (let i = 0; i < 20; i++) {
+    const was = await balanceOf(ana);
+    const few = await games.reefSpin(ana, 50, 5);
+    assert.equal(few.cost, 10);
+    assert.equal(few.round.lines, 5);
+    assert.ok(few.round.spins[0].lines.every((won) => won.line < 5), "only the first 5 lines pay");
+    assert.equal(few.win, Math.floor(50 * 100 * few.round.win) / 100);
+    assert.equal(await balanceOf(ana), Math.round((was - 10 + few.win) * 100) / 100);
+  }
+  const fewest = await prisma.casinoSpin.findFirstOrThrow({ where: { kind: "REEF" }, orderBy: { createdAt: "desc" } });
+  assert.equal(Number(fewest.stake), 10, "the stake kept is what the spin cost");
+  const after = (await games.reefState(ana)).recent[0].round;
+  assert.deepEqual(Object.keys(after).sort(), ["capped", "game", "lines", "win"], "a headline has no free spins or bonus");
+  assert.equal(after.lines, 5);
+  await assert.rejects(games.reefSpin(ana, 50, 0), /Play 1 to 25 lines/);
+  await assert.rejects(games.reefSpin(ana, 50, 26), /Play 1 to 25 lines/);
+  await assert.rejects(games.reefSpin(ana, 50, 2.5), /Play 1 to 25 lines/);
+  assert.equal(await ledgerTotal(ana), await balanceOf(ana));
+});
+
+test("Sweet Bonanza 2500: special bets cost more per spin, and free spins are bought outright at bets up to 500", async () => {
   // Ante bet 1: 125 for a 50 bet, wins counted from the 50.
   let before = await balanceOf(ana);
   const ante = await games.candySpin(ana, 50, "ANTE1");

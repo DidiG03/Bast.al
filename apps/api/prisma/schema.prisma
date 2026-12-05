@@ -958,8 +958,12 @@ enum CasinoPlayKind {
   TOWER
   /// A round of Crash, cashed out or crashed.
   CRASH
-  /// A paid spin of Candy Cascade with every free spin it gave (played out at once).
+  /// A paid spin of Sweet Bonanza 2500 with every free spin it gave (played out at once).
   CANDY
+  /// A paid spin of Great Blue TM with every free spin its bonus gave (played out at once).
+  REEF
+  /// A round of Twin Eclipse: a paid spin with the free spins it gave, or free spins bought (played out at once).
+  ECLIPSE
 }
 
 /// A Player's provably fair seed pair, for Dice, Keno, Coin Flip and Scratch Cards. Each roll is the HMAC-SHA256

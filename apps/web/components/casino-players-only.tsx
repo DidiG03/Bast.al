@@ -4,12 +4,20 @@ import { useAuth } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { apiFetch, type MeResponse } from "../lib/api";
-import { useI18n } from "./i18n-provider";
+import { EnglishOnly, useI18n } from "./i18n-provider";
 import { PageLoading } from "./loading-spinner";
 import { useToast } from "./toaster";
 
-/** A casino game's page: Players play it; staff are sent to the Casino's figures instead. */
+/** A casino game's page: Players play it; staff are sent to the Casino's figures instead. The games are always in English. */
 export function PlayersOnly({ children }: { children: ReactNode }) {
+  return (
+    <EnglishOnly>
+      <PlayersOnlyGate>{children}</PlayersOnlyGate>
+    </EnglishOnly>
+  );
+}
+
+function PlayersOnlyGate({ children }: { children: ReactNode }) {
   const { getToken } = useAuth();
   const { t } = useI18n();
   const toast = useToast();

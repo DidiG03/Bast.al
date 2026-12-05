@@ -15,18 +15,20 @@ type Tx = Prisma.TransactionClient;
 type Team = { ownerId: string | null; managerId: string | null; ownerRate: Prisma.Decimal; managerRate: Prisma.Decimal };
 
 /** The games played through here, with their round kind and how the day's ledger line counts them. */
-export type HouseGame = Extract<CasinoGame, "wheel" | "baccarat" | "hilo" | "tower" | "crash" | "candy">;
-export const HOUSE_GAMES: readonly HouseGame[] = ["crash", "baccarat", "hilo", "wheel", "tower", "candy"];
-export const HOUSE_KINDS: Record<HouseGame, CasinoPlayKind> = { wheel: "WHEEL", baccarat: "BACCARAT", hilo: "HILO", tower: "TOWER", crash: "CRASH", candy: "CANDY" };
+export type HouseGame = Extract<CasinoGame, "wheel" | "baccarat" | "hilo" | "tower" | "crash" | "candy" | "reef" | "eclipse">;
+export const HOUSE_GAMES: readonly HouseGame[] = ["crash", "baccarat", "hilo", "wheel", "tower", "candy", "reef", "eclipse"];
+export const HOUSE_KINDS: Record<HouseGame, CasinoPlayKind> = { wheel: "WHEEL", baccarat: "BACCARAT", hilo: "HILO", tower: "TOWER", crash: "CRASH", candy: "CANDY", reef: "REEF", eclipse: "ECLIPSE" };
 const LEDGER_NAMES: Record<HouseGame, { name: string; one: string; many: string }> = {
   wheel: { name: "Money Wheel", one: "spin", many: "spins" },
   baccarat: { name: "Baccarat", one: "hand", many: "hands" },
   hilo: { name: "Hi-Lo", one: "round", many: "rounds" },
   tower: { name: "Tower", one: "climb", many: "climbs" },
   crash: { name: "Crash", one: "round", many: "rounds" },
-  candy: { name: "Candy Cascade", one: "spin", many: "spins" },
+  candy: { name: "Sweet Bonanza 2500", one: "spin", many: "spins" },
+  reef: { name: "Great Blue TM", one: "spin", many: "spins" },
+  eclipse: { name: "Twin Eclipse", one: "spin", many: "spins" },
 };
-const NAMES: Record<HouseGame, string> = { wheel: "Money Wheel", baccarat: "Baccarat", hilo: "Hi-Lo", tower: "Tower", crash: "Crash", candy: "Candy Cascade" };
+const NAMES: Record<HouseGame, string> = { wheel: "Money Wheel", baccarat: "Baccarat", hilo: "Hi-Lo", tower: "Tower", crash: "Crash", candy: "Sweet Bonanza 2500", reef: "Great Blue TM", eclipse: "Twin Eclipse" };
 
 /** Each game has its own line per Player per day in their balance ledger. */
 export const houseLedgerLineId = (game: HouseGame, playerId: string, at: Date) => `${game}_${playerId}_${dayKey(at)}`;
@@ -43,7 +45,7 @@ export type StepResult<S> = { state: S; over: boolean; payoutCents: number };
 export type IdleSettle<S> = (state: S, now: number) => { state: S; payoutCents: number } | "refund";
 
 /**
- * The money side of Money Wheel, Baccarat, Hi-Lo, Tower, Crash and Candy Cascade, the same
+ * The money side of Money Wheel, Baccarat, Hi-Lo, Tower, Crash and Sweet Bonanza 2500, the same
  * as every other Casino game: the stake leaves the balance in one
  * transaction with the round, the win comes back with it, each finished round
  * is a CasinoSpin with a settlement journal row for Commissions, and the day
@@ -137,8 +139,8 @@ export class HouseService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * A round that's over in one go (Money Wheel, Baccarat, Candy Cascade): the stake, `play` (what it pays, in cents,
-   * and the record), the pay-out. `price` makes the round cost more than its bet (Candy Cascade's Special Bet and
+   * A round that's over in one go (Money Wheel, Baccarat, Sweet Bonanza 2500): the stake, `play` (what it pays, in cents,
+   * and the record), the pay-out. `price` makes the round cost more than its bet (Sweet Bonanza 2500's Special Bet and
    * bought free spins): that's what leaves the balance and counts as the stake, against the Player's max stake and
    * daily loss limit; `play` still gets the bet, which the round's wins are counted from.
    */

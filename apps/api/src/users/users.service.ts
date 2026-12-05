@@ -81,6 +81,11 @@ const MONEY_KIND_TYPES: Record<Exclude<MoneyKind, "all">, BalanceTransactionType
   casino: [BalanceTransactionType.CASINO],
 };
 
+/** A statement asked for without dates covers this many days back, not the account's whole history. */
+const STATEMENT_DEFAULT_DAYS = 90;
+/** The most lines one statement returns; past it the answer says `truncated` and a shorter period is needed. */
+const STATEMENT_MAX_LINES = 10_000;
+
 function dateRange(from?: string, to?: string) {
   const parse = (value: string) => {
     const date = new Date(value);
@@ -626,16 +631,21 @@ export class UsersService {
     if (!(await this.hierarchy.canActOn(actor, id))) throw new ForbiddenException("Target is outside your hierarchy subtree");
     const filtered = this.ledgerFilter(id, filter) ?? {};
     const approved = { status: BalanceTransactionStatus.APPROVED };
-    const [received, given, count] = await Promise.all([
-      this.prisma.balanceTransaction.findMany({ where: { AND: [filtered, approved, { toUserId: id }] }, select: { amount: true } }),
-      this.prisma.balanceTransaction.findMany({ where: { AND: [filtered, approved, { fromUserId: id }] }, select: { amount: true } }),
+    // Summed by the database, not read row by row: an active player's ledger runs to thousands of lines.
+    // Signed from this account's side, as in the ledger: received adds, given away takes. So money in is
+    // what came in with a positive amount plus what went out with a negative one, and money out the reverse.
+    const sum = (where: Prisma.BalanceTransactionWhereInput) =>
+      this.prisma.balanceTransaction.aggregate({ where: { AND: [filtered, approved, where] }, _sum: { amount: true } }).then((row) => Number(row._sum.amount ?? 0));
+    const [receivedUp, receivedDown, givenUp, givenDown, count] = await Promise.all([
+      sum({ toUserId: id, amount: { gt: 0 } }),
+      sum({ toUserId: id, amount: { lt: 0 } }),
+      sum({ fromUserId: id, amount: { gt: 0 } }),
+      sum({ fromUserId: id, amount: { lt: 0 } }),
       this.prisma.balanceTransaction.count({ where: { AND: [filtered, { OR: [{ toUserId: id }, { fromUserId: id }] }] } }),
     ]);
-    // Signed from this account's side, as in the ledger: received adds, given away takes.
-    const signed = [...received.map((row) => Number(row.amount)), ...given.map((row) => -Number(row.amount))];
     const cents = (value: number) => Math.round(value * 100) / 100;
-    const moneyIn = cents(signed.filter((value) => value > 0).reduce((sum, value) => sum + value, 0));
-    const moneyOut = cents(-signed.filter((value) => value < 0).reduce((sum, value) => sum + value, 0));
+    const moneyIn = cents(receivedUp - givenDown);
+    const moneyOut = cents(givenUp - receivedDown);
     return { count, in: moneyIn, out: moneyOut, net: cents(moneyIn - moneyOut) };
   }
 
@@ -1131,19 +1141,25 @@ export class UsersService {
     const target = await this.prisma.user.findUnique({ where: { id }, select: { role: true, username: true, balance: true } });
     if (!target || target.role === Role.SUPER_ADMIN) throw new NotFoundException("User not found");
     if (!(await this.hierarchy.canActOn(actor, id))) throw new ForbiddenException("Target is outside your hierarchy subtree");
-    const entries = await this.prisma.balanceTransaction.findMany({
+    // No dates: the last 90 days, not every line since the account opened.
+    const start = from || to ? from : new Date(Date.now() - STATEMENT_DEFAULT_DAYS * 86_400_000).toISOString();
+    const rows = await this.prisma.balanceTransaction.findMany({
       where: {
         OR: [{ toUserId: id }, { fromUserId: id }],
         status: BalanceTransactionStatus.APPROVED,
-        ...dateRange(from, to),
+        ...dateRange(start, to),
       },
       orderBy: { createdAt: "asc" },
+      take: STATEMENT_MAX_LINES + 1,
       select: { id: true, type: true, amount: true, reason: true, createdAt: true, toUserId: true, fromUser: { select: { username: true } }, toUser: { select: { username: true } } },
     });
+    const truncated = rows.length > STATEMENT_MAX_LINES;
+    const entries = truncated ? rows.slice(0, STATEMENT_MAX_LINES) : rows;
     return {
       account: target,
-      from: from ?? null,
+      from: start ?? null,
       to: to ?? null,
+      truncated,
       entries: entries.map(({ toUserId, fromUser, toUser, ...entry }) => {
         const incoming = toUserId === id;
         return {

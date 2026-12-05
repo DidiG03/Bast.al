@@ -8,6 +8,7 @@ import helmet from "helmet";
 import { AppModule } from "./app.module";
 import { syncSchema } from "./schema-sync";
 import { initSentry } from "./sentry";
+import { apiDocsEnabled, isLocalDev } from "./runtime-env";
 
 async function bootstrap() {
   initSentry();
@@ -44,9 +45,9 @@ async function bootstrap() {
 
   app.use(
     helmet({
-      contentSecurityPolicy: process.env.NODE_ENV === "production",
+      contentSecurityPolicy: !isLocalDev(),
       crossOriginEmbedderPolicy: false,
-      hsts: process.env.NODE_ENV === "production" ? { maxAge: 31536000, includeSubDomains: true } : false,
+      hsts: isLocalDev() ? false : { maxAge: 31536000, includeSubDomains: true },
     }),
   );
 
@@ -75,7 +76,7 @@ async function bootstrap() {
       name: "Shtatat.al API",
       status: "ok",
       health: "/api/health",
-      docs: process.env.NODE_ENV === "production" ? undefined : "/docs",
+      docs: apiDocsEnabled() ? "/docs" : undefined,
     });
   });
   app.setGlobalPrefix("api");
@@ -87,7 +88,7 @@ async function bootstrap() {
     }),
   );
 
-  if (process.env.NODE_ENV !== "production") {
+  if (apiDocsEnabled()) {
     const swagger = new DocumentBuilder()
       .setTitle("Shtatat.al API")
       .setDescription("Hierarchical virtual-credit betting simulation API")

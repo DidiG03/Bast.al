@@ -4514,7 +4514,7 @@ button.odds-selection:hover,
 /* Player controls: the panels' squared corners, not pills (the Bet page's language). */
 .role-player .odds-selection,
 .role-player .bet-chip,
-.role-player button:not(.secondary):not(.text-button):not(.tab-button):not(.sport-option):not(.bet-mode-option):not(.bet-chip):not(.match-centre-tab) {
+.role-player button:not(.secondary):not(.text-button):not(.tab-button):not(.sport-option):not(.bet-mode-option):not(.bet-chip):not(.match-centre-tab):not(.quarry-spin):not(.quarry-turbo):not(.quarry-glass) {
   border-radius: var(--radius-control, 10px);
 }
 
@@ -23207,12 +23207,12 @@ button.reef-bar-field:disabled {
   --ecl-glow: rgba(140, 170, 255, 0.6);
   --ecl-panel: radial-gradient(ellipse at 50% 30%, #1c1e52, #080a22 75%);
   /* The temple in the clouds (a looping video, .ecl-sky-video); this still shows until it plays. */
-  background: url("/casino/eclipse/moon-background.webp") 50% 40% / cover no-repeat, var(--ecl-a);
+  background: url("/casino/eclipse/moon-background.webp?v=2") 50% 40% / cover no-repeat, var(--ecl-a);
 }
 
 /* The hall of lava and chains (a looping video, .ecl-sky-video); this still shows until it plays. */
 .slot-cabinet.is-eclipse.is-sun {
-  background: url("/casino/eclipse/sun-background.webp") 50% 40% / cover no-repeat, var(--ecl-a);
+  background: url("/casino/eclipse/sun-background.webp?v=2") 50% 40% / cover no-repeat, var(--ecl-a);
 }
 
 /* The sky video sits behind everything in the cabinet, on both sides. */
@@ -23244,11 +23244,11 @@ button.reef-bar-field:disabled {
 
 /* On both sides the backdrop stays, under the darkened sky laid over the video. */
 .slot-cabinet.is-eclipse.is-moon.is-free {
-  background: url("/casino/eclipse/moon-background.webp") 50% 40% / cover no-repeat, var(--ecl-a);
+  background: url("/casino/eclipse/moon-background.webp?v=2") 50% 40% / cover no-repeat, var(--ecl-a);
 }
 
 .slot-cabinet.is-eclipse.is-sun.is-free {
-  background: url("/casino/eclipse/sun-background.webp") 50% 40% / cover no-repeat, var(--ecl-a);
+  background: url("/casino/eclipse/sun-background.webp?v=2") 50% 40% / cover no-repeat, var(--ecl-a);
 }
 
 .slot-cabinet.is-eclipse.is-free::after {
@@ -23295,17 +23295,6 @@ button.reef-bar-field:disabled {
   font-size: 1.5rem;
 }
 
-
-.ecl-free-count {
-  padding: 0.2rem 0.7rem;
-  border: 1px solid var(--ecl-c);
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.55);
-  color: var(--ecl-hi);
-  font-size: 0.85rem;
-  font-weight: 800;
-  white-space: nowrap;
-}
 
 .ecl-body {
   position: relative;
@@ -23430,6 +23419,74 @@ button.reef-bar-field:disabled {
   box-shadow: 0 0 0 2px #fff, 0 0 16px rgba(120, 200, 255, 0.8);
 }
 
+/* While free spins run, in the Buy picture's place: the count of those left on its own picture (spins-left.webp, 584
+   by 506, a gold frame round a blue panel; spins-left-sun.webp, red, on the Sun side). "Free spins left" pale with a
+   navy outline, the number in gold below; on the last spin "Last free spin" fills the panel. */
+.ecl-spins-left {
+  position: relative;
+  aspect-ratio: 584 / 506;
+  background: url("/casino/eclipse/spins-left.webp") center / 100% 100% no-repeat;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+  border-radius: 6%;
+  container-type: inline-size;
+  font-family: "Lilita One", "Arial Black", system-ui, sans-serif;
+  font-weight: 400;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.slot-cabinet.is-sun .ecl-spins-left {
+  background-image: url("/casino/eclipse/spins-left-sun.webp");
+}
+
+.ecl-spins-left strong,
+.ecl-spins-left b {
+  position: absolute;
+  left: 50%;
+  translate: -50% -50%;
+  font-weight: 400;
+}
+
+.ecl-spins-left strong {
+  top: 29%;
+  background: linear-gradient(180deg, #ffffff 30%, #bfe6ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: calc(14.5cqw * var(--fit, 1));
+  line-height: 1.08;
+  white-space: nowrap;
+  filter: drop-shadow(0.045em 0 0 #10237c) drop-shadow(-0.045em 0 0 #10237c) drop-shadow(0 0.045em 0 #10237c) drop-shadow(0 -0.045em 0 #10237c)
+    drop-shadow(0 0.06em 0 #0a1652);
+}
+
+.ecl-spins-left strong span {
+  display: block;
+}
+
+.ecl-spins-left strong.is-last {
+  top: 50%;
+}
+
+.ecl-spins-left b {
+  --outline: #4a1a00;
+  top: 71%;
+  background: linear-gradient(180deg, #fff57a 0%, #ffd21c 45%, #ff9a00 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: 26cqw;
+  filter: drop-shadow(0.04em 0 0 var(--outline)) drop-shadow(-0.04em 0 0 var(--outline)) drop-shadow(0 0.04em 0 var(--outline))
+    drop-shadow(0 -0.04em 0 var(--outline)) drop-shadow(0 0.06em 0 #2a0c00);
+}
+
+.slot-cabinet.is-sun .ecl-spins-left strong {
+  background-image: linear-gradient(180deg, #fffdf0 30%, #ffe4a8);
+  filter: drop-shadow(0.045em 0 0 #4a1200) drop-shadow(-0.045em 0 0 #4a1200) drop-shadow(0 0.045em 0 #4a1200) drop-shadow(0 -0.045em 0 #4a1200)
+    drop-shadow(0 0.06em 0 #2e0a00);
+}
+
 /* The Buy picture sits low on the left rail, the Sun / Moon banner filling the rail above it, and Special bets level
    with it on the right rail: the same on both sides. */
 .slot-cabinet.is-eclipse .ecl-rail {
@@ -23451,8 +23508,8 @@ button.reef-bar-field:disabled {
 
 
 /* The "Choose volatility" banner: the Sun / Moon switch at the top of the left rail, a looping video at its own shape
-   (450 by 708) with a button over each emblem: Olympus on the left for the Sun side, Hades on the right for the
-   Moon side; the banner is shown as drawn, unmarked. On the Sun side it sits in the rail's flow, as wide as the
+   (450 by 708) with a button over each emblem: Olympus on the left for the Moon side, Hades on the right for the
+   Sun side; the banner is shown as drawn, unmarked. On the Sun side it sits in the rail's flow, as wide as the
    rail; on the Moon side it fills the room above the Buy button, as big as the rail and that room allow. */
 .ecl-vol-banner {
   position: relative;
@@ -23506,6 +23563,488 @@ button.reef-bar-field:disabled {
 .ecl-vol-pick:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 2px;
+}
+
+/* The side chooser, as the game opens: the "Choose volatility" screen (1920 by 1016) covering the whole game, cropped
+   at its edges where the game's shape differs, with an invisible button over each half (Olympus, the Moon, on the
+   left; Hades, the Sun, on the right). */
+.ecl-side-chooser {
+  position: absolute;
+  inset: 0;
+  z-index: 58;
+  overflow: hidden;
+  background: #000;
+}
+
+.ecl-side-chooser-screen {
+  position: absolute;
+  inset: 0;
+}
+
+.ecl-side-chooser-screen video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+/* A card banner (the Moon side's "Congratulations! You have won 10 free spins", drawn in eclipse-free-spins-card.tsx,
+   1736 by 1058) in the middle of the game, about three quarters of its size. Pressing anywhere continues. It pops in with opacity and scale
+   only (Safari-safe). */
+.ecl-card-banner {
+  position: absolute;
+  inset: 0;
+  z-index: 59;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgba(0, 6, 24, 0.62);
+  cursor: pointer;
+  animation: ecl-card-fade 0.25s ease-out both;
+}
+
+/* The Sun's card glows over a warm dark, not the Moon's night blue. */
+.ecl-card-banner.is-sun {
+  background: rgba(26, 3, 0, 0.62);
+}
+
+/* The Sun's card: its drawing over canvases painted with the lava panel and the fire up its sides
+   (eclipse-sun-fire.tsx). The fire reaches out past the card's sides. */
+.ecl-sun-card {
+  position: relative;
+}
+
+.ecl-sun-card > svg,
+.ecl-sun-lava {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* The veins' glow breathes. */
+.ecl-sun-lava.is-glow {
+  animation: ecl-sun-lava-glow 2.6s ease-in-out infinite;
+}
+
+.ecl-sun-lava.is-still {
+  opacity: 0.7;
+  animation: none;
+}
+
+@keyframes ecl-sun-lava-glow {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.ecl-sun-fire {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+
+.ecl-sun-fire.is-right {
+  transform: scaleX(-1);
+}
+
+/* What the card is sized against (a button isn't a dependable size container). */
+.ecl-card-banner-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  pointer-events: none;
+}
+
+/* On the Moon side the card stands a little higher, so its foot (and "Press anywhere to continue") clears the clouds. */
+.ecl-card-banner:not(.is-sun) .ecl-card-banner-stage {
+  translate: 0 -7%;
+}
+
+/* Both sides given (not one and an aspect ratio), so Safari sizes the SVG the same; centred in the stage. */
+.ecl-free-card {
+  display: block;
+  width: min(76cqw, 76cqh * 1736 / 1058);
+  height: min(76cqw * 1058 / 1736, 76cqh);
+  margin: auto;
+  /* The clouds and the sky's glow fade out past the card's edges rather than stop at a straight line. */
+  overflow: visible;
+  animation: ecl-card-pop 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+/* The clouds along the whole bottom of the game, over the card's foot. */
+.ecl-cloud-bank {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: block;
+  width: 100%;
+  /* Low enough that "Press anywhere to continue" stays clear above it. */
+  height: 24%;
+  pointer-events: none;
+}
+
+/* While the card shows, the game's buttons stay in sight over the clouds, but a press goes through them to the card
+   (pressing anywhere continues). */
+.slot-cabinet.is-carded .ecl-bar {
+  z-index: 60;
+  pointer-events: none;
+}
+
+/* The storm before the free spins card (eclipse-storm.tsx), 1.9s in all: a dark veil rolls in from the right under a
+   glow, banks of cloud surge in (cyan from the bottom left, teal from the right) with lightning, a white flash (the
+   card goes up under it), then pale clouds sink away to show the card. Transforms and opacity only. */
+.ecl-storm {
+  position: absolute;
+  inset: 0;
+  z-index: 62;
+  overflow: hidden;
+  pointer-events: none;
+  animation: ecl-storm-life 1.9s linear both;
+}
+
+.ecl-storm > * {
+  position: absolute;
+  display: block;
+  max-width: none;
+  animation-duration: 1.9s;
+  animation-fill-mode: both;
+  animation-timing-function: linear;
+}
+
+.ecl-storm-glow {
+  top: -40%;
+  right: -25%;
+  width: 80%;
+  height: 90%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(190, 240, 255, 0.6) 40%, rgba(120, 200, 255, 0) 100%);
+  animation-name: ecl-storm-glow;
+}
+
+.ecl-storm-veil {
+  top: -12%;
+  right: -12%;
+  width: 95%;
+  height: 90%;
+  animation-name: ecl-storm-veil;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.ecl-storm-teal {
+  top: -8%;
+  right: -22%;
+  width: 115%;
+  height: 118%;
+  animation-name: ecl-storm-teal;
+}
+
+.ecl-storm-cyan {
+  left: -18%;
+  bottom: -22%;
+  width: 72%;
+  height: 80%;
+  animation-name: ecl-storm-cyan;
+}
+
+.ecl-storm-bolts {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: none;
+}
+
+.ecl-storm-bolt {
+  opacity: 0;
+  animation: ecl-storm-bolt-a 1.9s linear both;
+}
+
+.ecl-storm-bolt.is-1 {
+  animation-name: ecl-storm-bolt-b;
+}
+
+.ecl-storm-bolt.is-2 {
+  animation-name: ecl-storm-bolt-c;
+}
+
+.ecl-storm-flash {
+  inset: 0;
+  background: #f4fbff;
+  animation-name: ecl-storm-flash;
+}
+
+.ecl-storm-clear {
+  left: 14%;
+  bottom: -14%;
+  width: 82%;
+  height: 46%;
+  animation-name: ecl-storm-clear;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+.ecl-storm-clear.is-cyan {
+  left: -14%;
+  bottom: -10%;
+  width: 52%;
+  height: 50%;
+}
+
+@keyframes ecl-storm-life {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ecl-storm-glow {
+  0%,
+  6% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  30% {
+    opacity: 0.45;
+  }
+  44%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ecl-storm-veil {
+  0% {
+    opacity: 0;
+    transform: translateX(45%);
+  }
+  18% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-6%);
+  }
+  58%,
+  100% {
+    opacity: 0;
+    transform: translateX(-8%);
+  }
+}
+
+@keyframes ecl-storm-teal {
+  0%,
+  8% {
+    opacity: 0;
+    transform: translateX(70%) scale(1.15);
+  }
+  20% {
+    opacity: 1;
+  }
+  42% {
+    opacity: 1;
+    transform: translateX(-2%) scale(1);
+  }
+  52% {
+    opacity: 1;
+    transform: translateX(-6%) scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: translateX(-14%) scale(1.04);
+  }
+}
+
+@keyframes ecl-storm-cyan {
+  0%,
+  12% {
+    opacity: 0;
+    transform: translate(-40%, 45%) scale(1.1);
+  }
+  24% {
+    opacity: 1;
+  }
+  42% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  52% {
+    opacity: 1;
+    transform: translate(-3%, 2%) scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: translate(-12%, 12%) scale(1.04);
+  }
+}
+
+@keyframes ecl-storm-bolt-a {
+  0%,
+  20% {
+    opacity: 0;
+  }
+  21%,
+  23% {
+    opacity: 1;
+  }
+  24% {
+    opacity: 0.2;
+  }
+  25%,
+  27% {
+    opacity: 1;
+  }
+  30%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ecl-storm-bolt-b {
+  0%,
+  33% {
+    opacity: 0;
+  }
+  34%,
+  36% {
+    opacity: 1;
+  }
+  37% {
+    opacity: 0.3;
+  }
+  38%,
+  39% {
+    opacity: 1;
+  }
+  42%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ecl-storm-bolt-c {
+  0%,
+  57% {
+    opacity: 0;
+  }
+  58%,
+  61% {
+    opacity: 1;
+  }
+  62% {
+    opacity: 0.3;
+  }
+  63%,
+  65% {
+    opacity: 1;
+  }
+  69%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ecl-storm-flash {
+  0%,
+  40% {
+    opacity: 0;
+  }
+  46%,
+  53% {
+    opacity: 1;
+  }
+  68%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ecl-storm-clear {
+  0%,
+  46% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  51% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(48%);
+  }
+}
+
+.ecl-card-banner:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -6px;
+}
+
+@keyframes ecl-card-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ecl-card-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ecl-card-banner,
+  .ecl-free-card {
+    animation: none;
+  }
+}
+
+.ecl-side-pick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ecl-side-pick.is-moon {
+  left: 0;
+}
+
+.ecl-side-pick.is-sun {
+  right: 0;
+}
+
+.ecl-side-pick:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -6px;
 }
 
 .slot-cabinet.is-eclipse .ecl-vol-banner {
@@ -23623,21 +24162,6 @@ button.reef-bar-field:disabled {
     0 10px 22px rgba(0, 0, 0, 0.5);
 }
 
-.slot-cabinet.is-eclipse .casino-window.ecl-window.is-big-win {
-  animation: ecl-glow 1.1s ease-in-out infinite alternate;
-}
-
-@keyframes ecl-glow {
-  to {
-    box-shadow:
-      0 0 0 2px rgba(0, 0, 0, 0.6),
-      0 0 0 4px var(--ecl-hi),
-      0 0 0 5px #fff,
-      0 0 44px 12px var(--ecl-glow),
-      0 10px 22px rgba(0, 0, 0, 0.5);
-  }
-}
-
 .slot-cabinet.is-eclipse .casino-window > .ecl-reels-slot,
 .slot-cabinet.is-eclipse .casino-window > .casino-plain {
   position: relative;
@@ -23733,6 +24257,49 @@ button.reef-bar-field:disabled {
   }
 }
 
+/* When the next spin starts, a filled reel goes down with its reel like any other symbol, each a beat after the one to
+   its left (--drop-delay). At normal speed it first lifts with the reel's wind-up (0.36 of a cell, over 240 ms, then
+   back over 140), then falls out of the bottom as the reel picks up speed; at the faster speeds it just falls. */
+.ecl-fills.is-dropping {
+  overflow: hidden;
+}
+
+.ecl-fills .ecl-fill.is-leaving {
+  animation: ecl-fill-drop var(--drop-fall, 380ms) cubic-bezier(0.55, 0.085, 0.68, 0.53) var(--drop-delay, 0ms) both;
+}
+
+.ecl-fills .ecl-fill.is-leaving.is-winding {
+  animation: ecl-fill-wind 620ms linear var(--drop-delay, 0ms) both;
+}
+
+@keyframes ecl-fill-drop {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(102%);
+  }
+}
+
+/* 240 + 140 + 240 ms: up easing off, back down easing in, then the fall. */
+@keyframes ecl-fill-wind {
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.39, 0.575, 0.565, 1);
+  }
+  38.7% {
+    transform: translateY(calc(-36% / var(--rows, 5)));
+    animation-timing-function: cubic-bezier(0.55, 0.085, 0.68, 0.53);
+  }
+  61.3% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.55, 0.085, 0.68, 0.53);
+  }
+  100% {
+    transform: translateY(102%);
+  }
+}
+
 .ecl-fill.is-lit {
   animation: ecl-lit 0.8s ease-in-out infinite alternate;
 }
@@ -23779,6 +24346,23 @@ button.reef-bar-field:disabled {
   transform: translate(-50%, -50%);
 }
 
+/* The side's wild icon in the middle of a filled reel. */
+.ecl-fill-icon {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  width: 96cqw;
+  height: auto;
+  transform: translate(-50%, -50%);
+  animation: ecl-fill-icon 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes ecl-fill-icon {
+  to {
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+}
+
 .ecl-fill-badge {
   position: absolute;
   bottom: 7%;
@@ -23811,6 +24395,73 @@ button.reef-bar-field:disabled {
     opacity: 1;
     transform: translateX(-50%) scale(1);
   }
+}
+
+/* The 100× wild (the Sun's fire king, the Moon's Zeus): its animation fills the reel, "WILD 100x" kept in view at
+   the top. */
+.ecl-fill.is-video {
+  background: #000;
+}
+
+/* Zeus's reel: the video (its own numbers cut off) below a band of his sky, fading into it, the lettering in the band. */
+.ecl-fill.is-titled {
+  background: linear-gradient(90deg, #235579, #2f7fc4 55%, #3090df);
+}
+
+/* The Sun's Zeus: his video carries its own band for the lettering, a soft wash of its sky that runs on into it, so
+   it fills the reel. */
+.ecl-fill.is-titled.is-sun .ecl-fill-video {
+  top: 0;
+  height: 100%;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.ecl-fill.is-titled .ecl-fill-video {
+  top: 15%;
+  bottom: auto;
+  height: auto;
+  -webkit-mask-image: linear-gradient(transparent, #000 5%);
+  mask-image: linear-gradient(transparent, #000 5%);
+}
+
+.ecl-fill-title {
+  position: absolute;
+  top: 2.5%;
+  left: 50%;
+  z-index: 1;
+  width: 64%;
+  height: auto;
+  overflow: visible;
+  transform: translateX(-50%);
+  animation: ecl-fill-title 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+@keyframes ecl-fill-title {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(1.8);
+  }
+}
+
+/* Its outline (and the glow when its reel is part of a win) drawn over the video rather than under it. */
+.ecl-fill.is-video::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: inherit;
+  pointer-events: none;
+}
+
+.ecl-fill-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0%;
 }
 
 /* Free spins won, or what they paid: over the reels until tapped. */
@@ -23965,41 +24616,24 @@ button.reef-bar-field:disabled {
 }
 
 /* Credit, Bet and Win: gold labels, right-aligned, beside white amounts. */
+/* Credit, Bet and Win in the site's own lettering, at a light medium weight rather than the game's heavy capitals. */
 .ecl-readout {
   display: grid;
   grid-template-columns: max-content minmax(0, max-content);
   align-content: center;
   min-width: 0;
-  font-family: "Lilita One", "Arial Black", system-ui, sans-serif;
+  font-family: var(--font);
+  font-weight: 500;
   font-size: clamp(0.95rem, 1.6vw, 1.4rem);
   line-height: 1.12;
 }
 
-.ecl-readout-row,
-.ecl-readout-bet {
+.ecl-readout-row {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: subgrid;
   column-gap: 0.45rem;
   align-items: baseline;
-}
-
-.ecl-readout-bet {
-  position: relative;
-}
-
-button.ecl-readout-row {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-button.ecl-readout-row:disabled {
-  cursor: default;
 }
 
 .ecl-readout-row > span {
@@ -24013,16 +24647,10 @@ button.ecl-readout-row:disabled {
 .ecl-readout-row > b {
   overflow: hidden;
   color: #fff;
-  font-weight: 400;
+  font-weight: 500;
   text-overflow: ellipsis;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
   white-space: nowrap;
-}
-
-button.ecl-readout-row:hover > b {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
 }
 
 /* The Win row keeps its place, shown once something is won. */
@@ -24033,11 +24661,6 @@ button.ecl-readout-row:hover > b {
 .ecl-readout-row.is-win.is-on > b {
   color: var(--ecl-hi);
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 12px var(--ecl-glow);
-}
-
-.ecl-readout-bet > .book-auto-menu {
-  right: auto;
-  left: 0;
 }
 
 /* The message and the wins, centred between the two sides. */
@@ -24060,6 +24683,226 @@ button.ecl-readout-row:hover > b {
 .ecl-bar-msg.is-win .cab-panel-text {
   color: #fff;
   text-shadow: 0 0 10px rgba(255, 230, 80, 0.8), 0 2px 2px rgba(0, 0, 0, 0.8);
+}
+
+/* A win: "WIN" in gold and the amount in white, large, in the readout's lettering. The digits keep one width as it
+   counts, so the line doesn't jitter. */
+.ecl-bar-win {
+  font-family: var(--font);
+  font-size: clamp(1.5rem, 3.4vw, 2.9rem);
+  font-weight: 500;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.ecl-bar-win em {
+  color: #f2b43c;
+  font-style: normal;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+}
+
+.ecl-bar-win b {
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* A good win's celebration (eclipse-big-win.tsx), over the reel window: the game dims round it, the picture springs
+   up from the bar, coins fly out, and it shrinks away. Tapping it moves on. Transforms and opacity only. */
+.ecl-big-win {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 4, 20, 0.45);
+  box-shadow: 0 0 0 200vmax rgba(0, 4, 20, 0.45);
+  cursor: pointer;
+  container-type: size;
+  animation: ecl-bw-dim 0.3s ease-out both;
+}
+
+.ecl-big-win.is-leaving {
+  animation: ecl-bw-undim 0.38s ease-in both;
+}
+
+.ecl-big-win-art {
+  position: relative;
+  display: block;
+  width: min(100cqw, calc(108cqh * 1000 / 860));
+  aspect-ratio: 1000 / 860;
+  container-type: size;
+  transform-origin: 50% 75%;
+  animation: ecl-bw-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.ecl-big-win-art > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The rays turn round the middle of the temple (500, 360 of the picture's 1000 by 860), coming on after it. */
+.ecl-big-win-art > svg.ecl-big-win-rays {
+  transform-origin: 50% 41.86%;
+  animation:
+    ecl-bw-rays-in 0.4s ease-out 0.35s both,
+    ecl-bw-rays-turn 24s linear infinite;
+  will-change: transform;
+}
+
+@keyframes ecl-bw-rays-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ecl-bw-rays-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.ecl-big-win.is-still .ecl-big-win-rays {
+  animation: none;
+}
+
+.ecl-big-win.is-leaving .ecl-big-win-art {
+  animation: ecl-bw-out 0.38s ease-in both;
+}
+
+/* A gold coin, flung up from behind the bar and falling away, turning; over and over while it shows. */
+.ecl-big-win-coin {
+  position: absolute;
+  top: 74%;
+  left: 50%;
+  width: var(--size);
+  aspect-ratio: 1;
+  font-size: calc(var(--size) / 2);
+  opacity: 0;
+  animation-name: ecl-bw-coin;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+/* The coin's face, flipping over and over as it flies: gold with a rim, or (every third) orange with a star. */
+.ecl-big-win-coin::before,
+.ecl-big-win-coin.is-star::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  animation: ecl-bw-flip var(--flip, 0.5s) linear infinite;
+}
+
+.ecl-big-win-coin::before {
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fff6b0 0 12%, #ffd23a 30%, #e79a0c 62%, #a65a00 100%);
+  box-shadow: inset 0 0 0 0.18em rgba(140, 70, 0, 0.55), inset 0 0 0 0.32em rgba(255, 220, 90, 0.7);
+}
+
+.ecl-big-win-coin.is-star::before {
+  background: radial-gradient(circle at 38% 32%, #ffe0a0 0 10%, #ff9a2a 32%, #e2560c 64%, #8a2400 100%);
+  box-shadow: inset 0 0 0 0.18em rgba(110, 30, 0, 0.6), inset 0 0 0 0.32em rgba(255, 190, 110, 0.7);
+}
+
+.ecl-big-win-coin.is-star::after {
+  inset: 24%;
+  background: linear-gradient(160deg, #fff2c0, #ffb02e 60%, #c25800);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+
+@keyframes ecl-bw-dim {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ecl-bw-undim {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ecl-bw-in {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ecl-bw-out {
+  to {
+    opacity: 0;
+    transform: translateY(12%) scale(0.3);
+  }
+}
+
+@keyframes ecl-bw-flip {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.12);
+  }
+}
+
+@keyframes ecl-bw-coin {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  8% {
+    opacity: 1;
+  }
+  40% {
+    transform: translate(calc(-50% + var(--dx) * 0.45), calc(-50% - var(--up))) scale(1) rotate(calc(var(--spin) * 0.4));
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.6);
+  }
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.9) rotate(var(--spin));
+  }
+}
+
+.ecl-big-win.is-still,
+.ecl-big-win.is-still .ecl-big-win-art {
+  animation: none;
+}
+
+/* Where the win shows: just under the reel frame's bottom edge, centred on it, over the sky. */
+.ecl-under-win {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 5;
+  translate: -50% 0;
+  margin-top: 0.1rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Sized with the reels: about a quarter of a symbol high. */
+.ecl-under-win .ecl-bar-win {
+  font-size: max(1rem, calc(var(--reels-wide, 40rem) * 0.042));
+}
+
+.ecl-under-win .ecl-bar-win em,
+.ecl-under-win .ecl-bar-win b {
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6), 0 0 14px rgba(0, 0, 0, 0.55);
 }
 
 .ecl-bar-msg .casino-combos {
@@ -24109,23 +24952,23 @@ button.ecl-readout-row:hover > b {
   place-items: center;
   width: calc(var(--spin) * 0.56);
   height: calc(var(--spin) * 0.56);
-  margin-top: calc(var(--spin) * 0.22);
+  margin-top: calc(var(--spin) * 0.37);
   padding: 0;
   border: 3px solid #fff;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--ecl-a) 60%, transparent);
+  background: rgba(6, 10, 32, 0.5);
   color: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   transition: background 150ms ease, transform 150ms ease;
 }
 
 .ecl-round svg {
-  width: 56%;
-  height: 56%;
+  width: 50%;
+  height: 50%;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.4;
+  stroke-width: 2;
   stroke-linecap: round;
 }
 
@@ -24153,31 +24996,34 @@ button.ecl-readout-row:hover > b {
   position: relative;
   display: grid;
   place-items: center;
-  width: var(--spin);
-  height: var(--spin);
+  width: calc(var(--spin) * 1.3);
+  height: calc(var(--spin) * 1.3);
   padding: 0;
   border: 4px solid #fff;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--ecl-b) 85%, #fff 15%), color-mix(in srgb, var(--ecl-a) 88%, #000) 72%);
+  background: rgba(6, 10, 32, 0.55);
   color: #fff;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 4px 14px rgba(0, 0, 0, 0.55), 0 0 20px var(--ecl-glow);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.45);
   cursor: pointer;
 }
 
 .ecl-spin svg {
-  width: 84%;
-  height: 84%;
+  width: 82%;
+  height: 82%;
   transition: transform 250ms ease, opacity 150ms ease;
 }
 
 .ecl-spin svg path {
   fill: none;
   stroke: currentColor;
-  stroke-width: 8;
+  stroke-width: 7.5;
 }
 
 .ecl-spin svg polygon {
   fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
 }
 
 .ecl-spin:hover:not(:disabled) svg {
@@ -24186,6 +25032,29 @@ button.ecl-readout-row:hover > b {
 
 .ecl-spin.is-spinning svg {
   animation: ecl-spin-turn 0.9s linear infinite;
+}
+
+/* The white crown on the Spin button's top left, at eleven o'clock, standing just off the ring. */
+.ecl-spin-crown {
+  position: absolute;
+  top: calc(var(--spin) * -0.172);
+  left: calc(var(--spin) * -0.069);
+  width: calc(var(--spin) * 0.36);
+  height: calc(var(--spin) * 0.36);
+  fill: #fff;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+  /* Its foot is cut along a circle just outside the ring, so a thin dark gap follows the ring's curve. */
+  -webkit-mask-image: radial-gradient(circle at calc(var(--spin) * 0.719) calc(var(--spin) * 0.822), transparent calc(var(--spin) * 0.69 - 0.5px), #000 calc(var(--spin) * 0.69 + 0.5px));
+  mask-image: radial-gradient(circle at calc(var(--spin) * 0.719) calc(var(--spin) * 0.822), transparent calc(var(--spin) * 0.69 - 0.5px), #000 calc(var(--spin) * 0.69 + 0.5px));
+}
+
+/* While the reels spin: a red rounded square to stop them. */
+.ecl-spin-stop {
+  width: 42%;
+  aspect-ratio: 1;
+  border: calc(var(--spin) * 0.045) solid #e0595c;
+  border-radius: 16%;
 }
 
 @keyframes ecl-spin-turn {
@@ -24285,7 +25154,9 @@ button.ecl-readout-row:hover > b {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ecl-spin.is-spinning svg {
+  .ecl-spin.is-spinning svg,
+  .ecl-fill-icon,
+  .ecl-fill-title {
     animation: none;
   }
 }
@@ -24637,10 +25508,12 @@ button.ecl-readout-row:hover > b {
   height: 9.62%;
 }
 
-/* Buying free spins: Cancel or Yes, over the cabinet. */
+/* Buying free spins (Cancel or Yes), the settings and the history: over the game, and moving with it when the page
+   scrolls, as the Buy feature card does. */
 .ecl-confirm {
-  position: fixed;
+  position: absolute;
   inset: 0;
+  container-type: size;
   z-index: 60;
   display: grid;
   place-items: center;
@@ -24676,6 +25549,158 @@ button.ecl-readout-row:hover > b {
   grid-template-columns: 1fr 1fr;
   gap: 0.6rem;
   width: 100%;
+}
+
+/* The Moon side's Confirm buy card: the picture (confirm-card.webp, 919 by 630) is the card. Written over its panel:
+   the buy's name, pale in a deep blue outline; its price in the Buy feature card's gold; what it gives, small and
+   pale in indigo. The arrow, the cross, Cancel and Yes are invisible buttons over the picture's own. */
+.ecl-confirm-pic {
+  position: relative;
+  width: min(36rem, 94cqw, calc(92cqh * 919 / 630));
+  aspect-ratio: 919 / 630;
+  background: url("/casino/eclipse/confirm-card.webp") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 1rem 1.6rem rgba(0, 0, 0, 0.5));
+  container-type: inline-size;
+  color: #fff;
+  font-family: "Lilita One", "Arial Black", system-ui, sans-serif;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.ecl-confirm-name,
+.ecl-confirm-price,
+.ecl-confirm-what {
+  position: absolute;
+  left: 50.2%;
+  translate: -50% -50%;
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ecl-confirm-name {
+  top: 32.7%;
+  color: #e6f2ff;
+  font-size: calc(6.6cqw * var(--fit, 1));
+  -webkit-text-stroke: 0.17em #142a95;
+  paint-order: stroke fill;
+  text-shadow: 0 0.08em 0 #0c1a6e;
+}
+
+/* Gold figures, as on the Buy feature card's tiles. */
+.ecl-confirm-price {
+  --outline: #3d0600;
+  top: 42.4%;
+  background: linear-gradient(180deg, #fff57a 0%, #ffd21c 42%, #ff9a00 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: 7.6cqw;
+  filter: drop-shadow(0.05em 0 0 var(--outline)) drop-shadow(-0.05em 0 0 var(--outline)) drop-shadow(0 0.05em 0 var(--outline))
+    drop-shadow(0 -0.05em 0 var(--outline)) drop-shadow(0 0.05em 0 var(--outline));
+}
+
+.ecl-confirm-what {
+  top: 52.6%;
+  color: #dcebff;
+  font-size: calc(3.8cqw * var(--fit, 1));
+  letter-spacing: -0.01em;
+}
+
+.ecl-confirm-what span {
+  display: block;
+  -webkit-text-stroke: 0.2em #12029c;
+  paint-order: stroke fill;
+  text-shadow: 0 0.1em 0 #12029c;
+}
+
+/* Super free spins 2's line takes two: the three lines move up to keep in the panel. */
+.ecl-confirm-pic.is-super2 .ecl-confirm-name {
+  top: 30.6%;
+}
+
+.ecl-confirm-pic.is-super2 .ecl-confirm-price {
+  top: 39.8%;
+}
+
+.ecl-confirm-pic.is-super2 .ecl-confirm-what {
+  top: 51%;
+  line-height: 1.12;
+}
+
+/* The Sun side's card (confirm-card-sun.webp, 920 by 630, red in the gold frame): the same places; the buy's name
+   and what it gives in cream outlined in dark red-brown. */
+.ecl-confirm-pic.is-sun {
+  background-image: url("/casino/eclipse/confirm-card-sun.webp");
+}
+
+.ecl-confirm-pic.is-sun .ecl-confirm-name {
+  color: #ffeec2;
+  -webkit-text-stroke-color: #4a1200;
+  text-shadow: 0 0.08em 0 #2e0a00;
+}
+
+.ecl-confirm-pic.is-sun .ecl-confirm-what {
+  color: #fff0cc;
+}
+
+.ecl-confirm-pic.is-sun .ecl-confirm-what span {
+  -webkit-text-stroke-color: #4a1200;
+  text-shadow: 0 0.1em 0 #2e0a00;
+}
+
+.ecl-confirm-hit {
+  --radius-control: 1.6cqw;
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 1.6cqw;
+  background: none;
+  cursor: pointer;
+}
+
+.ecl-confirm-hit.is-back {
+  top: 9.4%;
+  left: 10.7%;
+  width: 6.8%;
+  height: 10%;
+}
+
+.ecl-confirm-hit.is-close {
+  top: 9.8%;
+  left: 83%;
+  width: 6.2%;
+  height: 8.6%;
+}
+
+.ecl-confirm-hit.is-cancel {
+  top: 65.7%;
+  left: 7.2%;
+  width: 41.6%;
+  height: 21.1%;
+}
+
+.ecl-confirm-hit.is-yes {
+  top: 65.7%;
+  left: 51.1%;
+  width: 41.7%;
+  height: 21.1%;
+}
+
+.ecl-confirm-hit:hover:not(:disabled) {
+  -webkit-backdrop-filter: brightness(1.12);
+  backdrop-filter: brightness(1.12);
+}
+
+.ecl-confirm-hit:disabled {
+  -webkit-backdrop-filter: saturate(0.35) brightness(0.72);
+  backdrop-filter: saturate(0.35) brightness(0.72);
+  cursor: default;
+}
+
+.ecl-confirm-hit:focus-visible {
+  outline: 0.4cqw solid #fff;
+  outline-offset: 0.3cqw;
 }
 
 .ecl-rules-buys {
@@ -24751,10 +25776,6 @@ button.ecl-readout-row:hover > b {
 
   .ecl-rail-btn b {
     font-size: 0.8rem;
-  }
-
-  .ecl-free-count {
-    font-size: 0.7rem;
   }
 
 
@@ -24931,13 +25952,14 @@ button.ecl-readout-row:hover > b {
   }
 }
 
+/* The flicker: brighter and dimmer by fading, which the graphics card does without redrawing the column. */
 @keyframes ecl-aura-flicker {
   from {
-    filter: brightness(0.9);
+    opacity: 0.82;
   }
 
   to {
-    filter: brightness(1.1);
+    opacity: 1;
   }
 }
 
@@ -25464,7 +26486,7 @@ button.ecl-readout-row:hover > b {
 }
 
 .ecl-sheet.is-history {
-  max-height: min(34rem, 90vh);
+  max-height: min(34rem, 90cqh);
   overflow: auto;
 }
 
@@ -25527,40 +26549,6 @@ button.ecl-readout-row:hover > b {
   transform: translateX(1.15rem);
 }
 
-/* The intro screen, over the reels as the game opens. */
-.ecl-intro {
-  gap: 0.6rem;
-}
-
-.ecl-intro-sides {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
-  width: min(30rem, 100%);
-}
-
-.ecl-intro-sides > span {
-  display: grid;
-  gap: 0.2rem;
-  padding: 0.6rem;
-  border-radius: 12px;
-  font-size: 0.85rem;
-}
-
-.ecl-intro-sides b {
-  font-size: 1.1rem;
-}
-
-.ecl-intro-sides .is-sun {
-  background: linear-gradient(180deg, rgba(255, 178, 31, 0.35), rgba(194, 65, 12, 0.35));
-  box-shadow: inset 0 0 0 1px rgba(255, 210, 120, 0.6);
-}
-
-.ecl-intro-sides .is-moon {
-  background: linear-gradient(180deg, rgba(157, 180, 255, 0.35), rgba(59, 42, 140, 0.4));
-  box-shadow: inset 0 0 0 1px rgba(200, 215, 255, 0.6);
-}
-
 /* A phone held sideways: no labels, no rules button (the ? by the title has them), a smaller speed label. */
 @media (orientation: landscape) and (max-height: 520px) {
   /* A phone held sideways: the game fills the screen, as every slot does, rather than sitting in the page under its
@@ -25596,10 +26584,6 @@ button.ecl-readout-row:hover > b {
 
   .ecl-readout {
     font-size: 0.85rem;
-  }
-
-  .ecl-intro > span:not(.ecl-intro-sides) {
-    display: none;
   }
 }
 

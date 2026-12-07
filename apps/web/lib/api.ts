@@ -877,7 +877,7 @@ export type CasinoFreeSpins = { remaining: number; bet: number };
 /** Every Casino game, by the key its switches use (the API's CASINO_GAMES). */
 export type CasinoGame = "slot" | "book" | "roulette" | "blackjack" | "penalty" | "mines" | "plinko" | "dice" | "keno" | "coinflip" | "scratch" | HouseGameKey;
 /** Crash, Baccarat, Hi-Lo, Money Wheel, Tower and Sweet Bonanza 2500. */
-export type HouseGameKey = "crash" | "baccarat" | "hilo" | "wheel" | "tower" | "candy" | "reef" | "eclipse";
+export type HouseGameKey = "crash" | "baccarat" | "hilo" | "wheel" | "tower" | "candy" | "reef" | "eclipse" | "quarry";
 
 export type CasinoState = {
   /** Why the slot can't be played (the Casino's reason, or the slot being off), or null. */
@@ -1596,7 +1596,7 @@ export type ReefSpinResult = { id: string; balance: number; bet: number; lines: 
 /** Twin Eclipse's symbols, as the API names them. XWILD is the eclipse, the expanding wild; SCATTER lands on reels 1, 3 and 5. */
 export type EclipsePaying = "ORB" | "PLANET" | "COMET" | "STAR" | "HOURGLASS" | "ACE" | "KING" | "QUEEN" | "JACK" | "TEN";
 export type EclipseCell = EclipsePaying | "WILD" | "XWILD" | "SCATTER";
-/** The side played: the Sun (free spins more often, smaller) or the Moon (rarer, bigger). */
+/** The side played: the Moon, Olympus (free spins more often, smaller) or the Sun, Hades (rarer, bigger). */
 export type EclipseProfile = "SUN" | "MOON";
 /** A normal spin, super spins 1 and 2 (the special bets), or free spins bought: standard, super 1 or super 2. */
 export type EclipseMode = "NORMAL" | "SPINS1" | "SPINS2" | "BUY" | "SUPER1" | "SUPER2";
@@ -1649,6 +1649,54 @@ export type EclipseState = HouseBasics<EclipseRecord> & {
 };
 /** `cost`: what the round cost (the bet, or more for a super spin or a purchase). */
 export type EclipseSpinResult = { id: string; balance: number; bet: number; profile: EclipseProfile; mode: EclipseMode; cost: number; win: number; round: EclipseRound };
+
+/** Crystal Quarry's stones, as the API names them: five gems (high), four carved tools (low), the wild and the geode. */
+export type QuarryHigh = "RUBY" | "SAPPHIRE" | "EMERALD" | "AMETHYST" | "TOPAZ";
+export type QuarryLow = "PICK" | "LANTERN" | "CART" | "HELMET";
+export type QuarryPaying = QuarryHigh | QuarryLow;
+export type QuarryCell = QuarryPaying | "WILD" | "GEODE";
+/** The reels, left to right, each top to bottom (2 to 7 high). */
+export type QuarryBoard = QuarryCell[][];
+/** A win: `cells` are reel × 7 + row; `pay` in times the bet, before the rockfall multiplier. */
+export type QuarryWin = { symbol: QuarryPaying; reels: number; ways: number; cells: number[]; pay: number };
+/** One look at the reels: its wins (none on the last), the multiplier they're paid at, and what they pay in all (times the bet). */
+export type QuarryStep = { board: QuarryBoard; wins: QuarryWin[]; multiplier: number; win: number };
+export type QuarrySpinPlay = {
+  free: boolean;
+  heights: number[];
+  ways: number;
+  /** A tremor: the board as it landed, before its low stones crumbled into gems (steps[0] is after). */
+  tremor?: QuarryBoard;
+  steps: QuarryStep[];
+  /** The geodes (and wilds) on the final board that gave free spins. */
+  trigger: { reels: number; cells: number[]; spins: number } | null;
+  win: number;
+  freeSpinsWon: number;
+};
+export type QuarryRound = { win: number; capped: boolean; freeSpins: number; tremor: boolean; spins: QuarrySpinPlay[] };
+export type QuarryRecord = { game: "quarry"; win: number; capped: boolean; freeSpins: number; tremor: boolean };
+export type QuarryState = HouseBasics<QuarryRecord> & {
+  game: {
+    name: string;
+    bets: number[];
+    reels: number;
+    minRows: number;
+    maxRows: number;
+    maxWays: number;
+    high: QuarryHigh[];
+    low: QuarryLow[];
+    /** For every way on 3, 4, 5 and 6 reels, in times the bet. */
+    pays: Record<QuarryPaying, [number, number, number, number]>;
+    baseMultipliers: number[];
+    freeMultipliers: number[];
+    freeSpins: number;
+    morePerReel: number;
+    minReels: number;
+    maxWin: number;
+    payoutRate: number;
+  };
+};
+export type QuarrySpinResult = { id: string; balance: number; bet: number; cost: number; win: number; round: QuarryRound };
 
 export type BaccaratSide = "PLAYER" | "BANKER" | "TIE";
 export type BaccaratHand = { player: PlayingCard[]; banker: PlayingCard[]; playerTotal: number; bankerTotal: number; winner: BaccaratSide };

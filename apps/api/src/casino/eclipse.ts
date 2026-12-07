@@ -6,9 +6,9 @@ import { randomInt } from "crypto";
  * database, no money.
  *
  * - 5 reels of 5 rows and 15 fixed lines. A line pays for 3, 4 or 5 of a symbol in a row from the left reel.
- * - The Player picks a side, SUN or MOON. The pays and the base game are the same; only the look and the free spins
- *   differ: on the Sun side free spins come more often but pay less on average, on the Moon side they come about
- *   half as often and pay about twice as much.
+ * - The Player picks a side, MOON (Olympus) or SUN (Hades). The pays and the base game are the same; only the look
+ *   and the free spins differ: on the Moon side free spins come more often but pay less on average, on the Sun side
+ *   they come about half as often and pay about twice as much.
  * - WILD stands in for every symbol but the scatter, on every reel, and pays on its own like the top symbol.
  * - The eclipse (XWILD) is an expanding wild, on every reel. When one lands and the reel filled with wilds would be
  *   part of a winning line, it fills its reel and gets a multiplier (2x to 250x). The multiplier multiplies every
@@ -20,7 +20,7 @@ import { randomInt } from "crypto";
  * - Special bets (each paid spin costs more): Super spin 1 lands one eclipse with a random multiplier on every spin;
  *   Super spin 2 lands one with 250x. They expand when they'd be part of a win. No scatters while they're on.
  * - Buying free spins: standard free spins; super free spins 1 (the first free spin is sure of an eclipse with a
- *   random multiplier); super free spins 2 (sure of one with 100x on the Sun side, 250x on the Moon side). The price
+ *   random multiplier); super free spins 2 (sure of one with 100x on the Moon side, 250x on the Sun side). The price
  *   depends on the side.
  * - A round (the paid spin with its free spins, or the free spins bought) never pays more than MAX_WIN times the
  *   bet: the free spins stop as soon as it's reached. They're played out at once, on the server.
@@ -58,8 +58,8 @@ export const MODES = ["NORMAL", "SPINS1", "SPINS2", "BUY", "SUPER1", "SUPER2"] a
 export type Mode = (typeof MODES)[number];
 /** What a round costs, in times the bet, by side. */
 export const COST: Record<Profile, Record<Mode, number>> = {
-  SUN: { NORMAL: 1, SPINS1: 10, SPINS2: 300, BUY: 75, SUPER1: 300, SUPER2: 1750 },
-  MOON: { NORMAL: 1, SPINS1: 10, SPINS2: 300, BUY: 150, SUPER1: 300, SUPER2: 3500 },
+  SUN: { NORMAL: 1, SPINS1: 10, SPINS2: 300, BUY: 150, SUPER1: 300, SUPER2: 3500 },
+  MOON: { NORMAL: 1, SPINS1: 10, SPINS2: 300, BUY: 75, SUPER1: 300, SUPER2: 1750 },
 };
 export const SPECIAL_MODES: readonly Mode[] = ["SPINS1", "SPINS2"];
 export const BOUGHT_MODES: readonly Mode[] = ["BUY", "SUPER1", "SUPER2"];
@@ -69,7 +69,7 @@ export const MAX_FEATURE_COST = 250_000;
 
 /** The eclipse's multiplier in super spins 2, and in super free spins 2 by side. */
 export const SPINS2_MULTIPLIER = 250;
-export const SUPER2_MULTIPLIER: Record<Profile, number> = { SUN: 100, MOON: 250 };
+export const SUPER2_MULTIPLIER: Record<Profile, number> = { SUN: 250, MOON: 100 };
 
 export const PAYING = ["ORB", "PLANET", "COMET", "STAR", "HOURGLASS", "ACE", "KING", "QUEEN", "JACK", "TEN"] as const;
 export type Paying = (typeof PAYING)[number];
@@ -83,8 +83,8 @@ export type Cell = (typeof SYMBOLS)[number];
 export const PAYS: Record<Paying | typeof WILD, [number, number, number]> = {
   ORB: [500, 2500, 5000],
   PLANET: [250, 1250, 2500],
-  COMET: [250, 1250, 2500],
-  STAR: [125, 625, 1250],
+  COMET: [125, 625, 1250],
+  STAR: [250, 1250, 2500],
   HOURGLASS: [125, 625, 1250],
   ACE: [25, 125, 250],
   KING: [25, 125, 250],
@@ -127,8 +127,8 @@ export const MULTIPLIER_WEIGHTS: { base: Weights; spins1: Weights; SUN: Weights;
   // Super spins 1's sure eclipse.
   spins1: { 2: 150, 3: 130, 4: 115, 5: 100, 6: 80, 7: 65, 8: 55, 9: 45, 10: 50, 20: 30, 25: 22, 50: 15.2, 100: 6, 250: 3 },
   // Free spins (and super free spins 1's sure eclipse), by side.
-  SUN: { 2: 400, 3: 300, 4: 200, 5: 140, 6: 90, 7: 60, 8: 45, 9: 35, 10: 30, 20: 10, 25: 6, 50: 2, 100: 0.6, 250: 0.2 },
-  MOON: { 2: 200, 3: 170, 4: 140, 5: 120, 6: 90, 7: 70, 8: 55, 9: 45, 10: 40, 20: 22, 25: 16, 50: 8, 100: 3, 250: 1 },
+  MOON: { 2: 400, 3: 300, 4: 200, 5: 140, 6: 90, 7: 60, 8: 45, 9: 35, 10: 30, 20: 10, 25: 6, 50: 2, 100: 0.6, 250: 0.2 },
+  SUN: { 2: 200, 3: 170, 4: 140, 5: 120, 6: 90, 7: 70, 8: 55, 9: 45, 10: 40, 20: 22, 25: 16, 50: 8, 100: 3, 250: 1 },
 };
 
 /**
@@ -137,21 +137,22 @@ export const MULTIPLIER_WEIGHTS: { base: Weights; spins1: Weights; SUN: Weights;
  * PAYOUT_RATE. Each reel is laid out evenly, so an eclipse never shows twice on one reel at once.
  */
 type Makeup = Partial<Record<Cell, number>>;
-const LOW: Makeup = { ORB: 9, PLANET: 12, COMET: 12, STAR: 15, HOURGLASS: 15, ACE: 24, KING: 24, QUEEN: 27, JACK: 27, TEN: 27 };
+const LOW: Makeup = { ORB: 9, PLANET: 12, COMET: 15, STAR: 12, HOURGLASS: 15, ACE: 24, KING: 24, QUEEN: 27, JACK: 27, TEN: 27 };
 const each = (makeup: (reel: number) => Makeup) => [0, 1, 2, 3, 4].map(makeup);
 /** The ordinary symbols, `times` as many of each: a longer reel makes its eclipses rarer. */
 const low = (times: number): Makeup => Object.fromEntries(Object.entries(LOW).map(([symbol, count]) => [symbol, Math.round(count! * times)]));
 const onScatterReel = (reel: number, makeup: Makeup): Makeup => (SCATTER_REELS.includes(reel) ? makeup : {});
 /**
- * The paid spin's reels: the same on both sides but for the scatters on reels 1, 3 and 5. The Moon side has fewer, and
+ * The paid spin's reels: the same on both sides but for the scatters on reels 1, 3 and 5. The Sun side has fewer, and
  * as many more tens in their place, so its reels are as long and everything else lands as often.
  */
-const BASE = { times: 2, tens: -1, wild: 6, xwild: 1, scatters: { SUN: 14, MOON: 11 } };
+const BASE = { times: 2, tens: -1, wild: 6, xwild: 1, scatters: { SUN: 11, MOON: 14 } };
+const MOST_SCATTERS = Math.max(...Object.values(BASE.scatters));
 const base = (side: Profile) =>
   each((reel) => {
     const ordinary = { ...low(BASE.times) };
     ordinary.TEN = ordinary.TEN! + BASE.tens;
-    const extra = BASE.scatters.SUN - BASE.scatters[side];
+    const extra = MOST_SCATTERS - BASE.scatters[side];
     return { ...ordinary, WILD: BASE.wild, XWILD: BASE.xwild, ...onScatterReel(reel, { SCATTER: BASE.scatters[side], TEN: ordinary.TEN! + extra }) };
   });
 export const REEL_MAKEUP = {
@@ -159,14 +160,14 @@ export const REEL_MAKEUP = {
   MOON: base("MOON"),
   // Super spins: no scatters, and no eclipse but the one the spin is sure of.
   spins: each(() => ({ ...low(1.57), WILD: 2 })),
-  // Free spins, won or bought (BUY): no scatters ("special reels"). The Moon side's land eclipses more often.
-  freeSUN: each(() => ({ ...low(2.02), WILD: 1, XWILD: 1 })),
-  freeMOON: each(() => ({ ...low(1.69), WILD: 1, XWILD: 1 })),
+  // Free spins, won or bought (BUY): no scatters ("special reels"). The Sun side's land eclipses more often.
+  freeSUN: each(() => ({ ...low(1.69), WILD: 1, XWILD: 1 })),
+  freeMOON: each(() => ({ ...low(2.02), WILD: 1, XWILD: 1 })),
   // Super free spins 1 and 2, bought: the eclipse they're sure of is worth a lot, so the reels land fewer of their own.
-  super1SUN: each(() => ({ ...low(2.6), WILD: 2, XWILD: 1 })),
-  super1MOON: each(() => ({ ...low(3.47), WILD: 2, XWILD: 1 })),
-  super2SUN: each(() => ({ ...low(6), XWILD: 1 })),
-  super2MOON: each(() => ({ ...low(8), XWILD: 1 })),
+  super1SUN: each(() => ({ ...low(3.47), WILD: 2, XWILD: 1 })),
+  super1MOON: each(() => ({ ...low(2.6), WILD: 2, XWILD: 1 })),
+  super2SUN: each(() => ({ ...low(8), XWILD: 1 })),
+  super2MOON: each(() => ({ ...low(6), XWILD: 1 })),
 } satisfies Record<string, Makeup[]>;
 export type ReelSet = keyof typeof REEL_MAKEUP;
 

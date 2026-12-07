@@ -6,6 +6,7 @@ import * as Candy from "./candy";
 import * as Crash from "./crash";
 import * as Eclipse from "./eclipse";
 import * as Hilo from "./hilo";
+import * as Quarry from "./quarry";
 import * as Reef from "./reef";
 import { HouseService } from "./house.service";
 import * as Tower from "./tower";
@@ -171,6 +172,53 @@ export class HouseGamesService {
     );
     const played = round as unknown as Reef.Round;
     return { id: result.id, balance: result.balance, bet, lines, cost: result.stake, win: Reef.winCents(Math.round(bet * 100), played.win) / 100, round: Reef.record(played, lines) };
+  }
+
+  // ——— Crystal Quarry ———
+
+  async quarryState(actor: Actor) {
+    const basics = await this.house.basics(actor, "quarry", Quarry.BETS);
+    return {
+      ...basics,
+      // The history only needs each round's headline, not its boards.
+      recent: basics.recent.map((row) => {
+        const round = row.round as { win?: number; capped?: boolean; freeSpins?: number; tremor?: boolean } | null;
+        return {
+          ...row,
+          round: round ? { game: "quarry" as const, win: round.win ?? 0, capped: round.capped ?? false, freeSpins: round.freeSpins ?? 0, tremor: round.tremor ?? false } : null,
+        };
+      }),
+      game: {
+        name: Quarry.GAME_NAME,
+        bets: Quarry.BETS,
+        reels: Quarry.REELS,
+        minRows: Quarry.MIN_ROWS,
+        maxRows: Quarry.MAX_ROWS,
+        maxWays: Quarry.MAX_WAYS,
+        high: Quarry.HIGH,
+        low: Quarry.LOW,
+        /** What a symbol pays for every way on 3, 4, 5 and 6 reels, in times the bet. */
+        pays: Object.fromEntries(Object.entries(Quarry.PAYS).map(([symbol, pays]) => [symbol, pays.map((pay) => pay / Quarry.UNIT)])),
+        baseMultipliers: Quarry.BASE_MULTIPLIERS,
+        freeMultipliers: Quarry.FREE_MULTIPLIERS,
+        freeSpins: Quarry.FREE_SPINS,
+        morePerReel: Quarry.MORE_PER_REEL,
+        minReels: Quarry.MIN_REELS,
+        maxWin: Quarry.MAX_WIN,
+        payoutRate: Quarry.PAYOUT_RATE,
+      },
+    };
+  }
+
+  /** A paid spin with every free spin it gives, settled at once; the page plays it back from what this returns. */
+  async quarrySpin(actor: Actor, bet: number) {
+    let round: Quarry.Round | null = null;
+    const result = await this.house.instant(actor, "quarry", bet, Quarry.BETS, (betCents, draw) => {
+      round = Quarry.play(draw);
+      return { payoutCents: Quarry.winCents(betCents, round.win), record: { ...Quarry.record(round), bet } };
+    });
+    const played = round as unknown as Quarry.Round;
+    return { id: result.id, balance: result.balance, bet, cost: result.stake, win: Quarry.winCents(Math.round(bet * 100), played.win) / 100, round: Quarry.record(played) };
   }
 
   // ——— Twin Eclipse ———

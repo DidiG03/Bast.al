@@ -205,6 +205,15 @@ type Props = {
    * unless the server is slower than that). In place of the made-up whoosh and ticking, and with no teasing.
    */
   spinSound?: { url: string; ms: number };
+  /** False: no made-up whoosh and ticking while the reels spin (the landing thunks still play). */
+  spinNoise?: boolean;
+  /** False: a win's symbols all pulse at once, instead of in a sweep from the left reel. Read once, as the reels are made. */
+  sweep?: boolean;
+  /**
+   * A win's symbols zoom up to this size (1.25 is a quarter bigger), hold a moment and settle back, once, in place of
+   * the quick double pulse. Read once, as the reels are made.
+   */
+  winZoom?: number;
   /** Turbo: the reels spin fast and land as soon as the result is in; the recorded sound is cut short to match. */
   turbo?: boolean;
   /** The bar between reels, in cell pixels (a cell is 128): 10 unless set. Read once, as the reels are made. */
@@ -283,7 +292,7 @@ function motionFor(app: Application): Motion {
   return motion;
 }
 
-export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({ grid, symbols, scatter, weights, draw: drawPicture = drawFruit, burn, instant, pace = "quick", smear = true, look = "glow", spinSound, turbo = false, gap = GAP, cellWidth = CELL, oversize, bleed = 0, onReady, onFailed }, ref) {
+export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({ grid, symbols, scatter, weights, draw: drawPicture = drawFruit, burn, instant, pace = "quick", smear = true, look = "glow", spinSound, spinNoise = true, sweep = true, winZoom, turbo = false, gap = GAP, cellWidth = CELL, oversize, bleed = 0, onReady, onFailed }, ref) {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<{
     app: Application;
@@ -315,6 +324,8 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
   /** What's on the reels: the last result they landed on. */
   const landed = useRef(grid);
   instantRef.current = instant;
+  const spinNoiseRef = useRef(spinNoise);
+  spinNoiseRef.current = spinNoise;
   const paceRef = useRef(PACES[pace]);
   paceRef.current = PACES[pace];
   /** The Player asked to land this spin at once: no slowing down to tease. */
@@ -383,7 +394,35 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
       // While a reel spins its symbols are smeared up and down, like real reels going round, and sharp again as it
       // stops. The smeared pictures are made once, here, so the first spin doesn't stall making them.
       const spinTextures = new SpinTextureCache({ renderer: app.renderer, blur: { strength: CELL * (PACES[pace].blur ?? 0.1) } });
-      const sprite = () => new SpriteSymbol({ textures });
+      /** The zoom a win plays with `winZoom`: up, a hold, and back, on the picture itself (centred on its cell). */
+      const zoomWin = (gsap: { timeline(options: object): { to(target: object, vars: object, at?: string | number): unknown } }, target: { scale: { x: number; y: number } }, by: number) =>
+        new Promise<void>((resolve) => {
+          const timeline = gsap.timeline({ onComplete: () => resolve() });
+          timeline.to(target.scale, { x: by, y: by, duration: 0.28, ease: "back.out(2)" });
+          timeline.to(target.scale, { x: 1, y: 1, duration: 0.3, ease: "power2.inOut" }, "+=0.55");
+        });
+      // A picture whose win is the zoom: SpriteSymbol's own picture (its anchor at the centre), grown and held.
+      class ZoomSprite extends SpriteSymbol {
+        private picture() {
+          const self = this as unknown as { _sprite?: { scale: { x: number; y: number; set(x: number, y: number): void } }; _perspective?: { isActive: boolean; mesh: { scale: { x: number; y: number; set(x: number, y: number): void } } } };
+          return self._perspective?.isActive ? self._perspective.mesh : self._sprite;
+        }
+        playWin() {
+          const picture = this.picture();
+          if (!picture || !winZoom) return super.playWin();
+          this.gsap.killTweensOf(picture.scale);
+          return zoomWin(this.gsap as never, picture, winZoom);
+        }
+        stopAnimation() {
+          const picture = this.picture();
+          if (picture) {
+            this.gsap.killTweensOf(picture.scale);
+            picture.scale.set(1, 1);
+          }
+          super.stopAnimation();
+        }
+      }
+      const sprite = () => (winZoom ? new ZoomSprite({ textures }) : new SpriteSymbol({ textures }));
       // An oversized symbol: its picture, drawn bigger, centred on the cell in a holder the reels never rescale (they
       // reset a symbol's own view on every reuse), so it overhangs the cell by the same amount on each side.
       class OversizedSymbol extends ReelSymbol {
@@ -420,6 +459,7 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
           this.picture.height = this.cell.height * this.grow;
         }
         playWin() {
+          if (winZoom) return zoomWin(this.gsap as never, this.holder, 1 + (winZoom - 1) * 0.7);
           return new Promise<void>((resolve) => {
             this.gsap.to(this.holder.scale, { x: 1.08, y: 1.08, duration: 0.15, yoyo: true, repeat: 1, ease: "power2.inOut", onComplete: () => resolve() });
           });
@@ -452,7 +492,7 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
           for (const symbol of symbols) {
             if (smear) registry.register(symbol, StaticSpinSymbol, { createInner: innerFor(symbol), cache: spinTextures, blurRampMs: 120 });
             else if (oversize?.[symbol] && bigTextures[symbol]) registry.register(symbol, OversizedSymbol, { textures: bigTextures, grow: oversize[symbol]! });
-            else registry.register(symbol, SpriteSymbol, { textures });
+            else registry.register(symbol, winZoom ? ZoomSprite : SpriteSymbol, { textures });
           }
         })
         .weights(Object.fromEntries(symbols.map((symbol) => [symbol, weights[symbol] ?? 1])))
@@ -794,7 +834,7 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
         cycles: 1,
         sortByValue: false,
         // A sweep from the left reel, so the eye follows the line.
-        stagger: instantRef.current ? 0 : 70,
+        stagger: instantRef.current || !sweep ? 0 : 70,
         cycleGap: instantRef.current ? 1400 : 650,
         // Two pulses per cell. A pulse that's cut short never settles, so each one also times out, or the cycle would stall.
         // Burning symbols don't pulse: each win just shows as long.
@@ -802,6 +842,11 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
           ? async () => undefined
           : burn
           ? () => new Promise<void>((resolve) => setTimeout(resolve, phone ? 650 : 900))
+          : winZoom
+          ? // One zoom, held: up, a hold, back (a little over a second). It times out too, in case it's cut short.
+            async (symbol) => {
+              if (!disposed) await Promise.race([symbol.playWin(), new Promise((resolve) => setTimeout(resolve, 1300))]);
+            }
           : async (symbol) => {
               // Not once the reels are gone (the page was left mid-win): the symbol has nothing left to animate.
               for (let pulse = 0; pulse < 2 && !disposed; pulse += 1) await Promise.race([symbol.playWin(), new Promise((resolve) => setTimeout(resolve, 400))]);
@@ -952,8 +997,10 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
           sounding.current = { stop: slotSound.startSample(recorded.url), startedAt: performance.now(), resultAt: 0 };
         } else {
           current.reelSet.setMinimumSpinTime(null);
-          slotSound.spinStart();
-          if (!instantRef.current) slotSound.startTicking();
+          if (spinNoiseRef.current) {
+            slotSound.spinStart();
+            if (!instantRef.current) slotSound.startTicking();
+          }
         }
         return current.reelSet.spin().then(() => undefined);
       },

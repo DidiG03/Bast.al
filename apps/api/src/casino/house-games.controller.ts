@@ -161,6 +161,20 @@ export class HouseGamesController {
     return this.games.eclipseSpin(actor, body.bet, body.profile ?? "SUN", body.mode ?? "NORMAL");
   }
 
+  @Get("quarry")
+  @Roles(Role.PLAYER)
+  quarryState(@CurrentActor() actor: Actor) {
+    return this.games.quarryState(actor);
+  }
+
+  @Post("quarry/spin")
+  @Roles(Role.PLAYER)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @Idempotent()
+  quarrySpin(@CurrentActor() actor: Actor, @Body() body: StakeDto) {
+    return this.games.quarrySpin(actor, body.bet);
+  }
+
   @Get("baccarat")
   @Roles(Role.PLAYER)
   baccaratState(@CurrentActor() actor: Actor) {

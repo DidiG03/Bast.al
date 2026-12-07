@@ -42,6 +42,7 @@ const GAME_NAMES: Record<CasinoGameKey, string> = {
   candy: "Sweet Bonanza 2500",
   reef: "Great Blue TM",
   eclipse: "Twin Eclipse",
+  quarry: "Crystal Quarry",
 };
 
 export function PlayerActivityView({ data }: { data: PlayerActivity }) {

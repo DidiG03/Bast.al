@@ -4,10 +4,15 @@ import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 // The rounded lettering of the game's cards and readouts (the Buy feature and Special bets cards, Credit and Bet).
 import "@fontsource/lilita-one/400.css";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { LastSpins } from "./casino-last-spins";
-import { CountedWin, countUpTime, overview } from "./casino-slot";
+import { CountedWin, overview } from "./casino-slot";
+import { EclipseBigWin, GOOD_WIN, bigWinTier } from "./eclipse-big-win";
 import { HUGE, HUGE_GROW, eclipseDrawer, eclipseSymbolImage, loadEclipseArt } from "./eclipse-symbols";
+import { EclipseCloudBank, EclipseFreeSpinsCard } from "./eclipse-free-spins-card";
+import { letteringWidth, linePath } from "./eclipse-letters";
+import { EclipseSunCard } from "./eclipse-sun-card";
+import { EclipseStormSweep, STORM_COVERED_MS, prepareStorm } from "./eclipse-storm";
 import { EclipseSwitchFx } from "./eclipse-switch-fx";
 import { useI18n, type I18n } from "./i18n-provider";
 import { LoadingSpinner, PageLoading } from "./loading-spinner";
@@ -45,8 +50,8 @@ const BIG_WIN = 20;
 const PROFILE_KEY = "bastal-eclipse-side";
 /** Each side's backdrop, looping: the Moon's temple in the clouds, the Sun's hall of lava and chains. The poster is the first frame. */
 const SKIES: Record<EclipseProfile, { video: string; poster: string }> = {
-  MOON: { video: "/casino/eclipse/moon-background.mp4", poster: "/casino/eclipse/moon-background.webp" },
-  SUN: { video: "/casino/eclipse/sun-background.mp4", poster: "/casino/eclipse/sun-background.webp" },
+  MOON: { video: "/casino/eclipse/moon-background.mp4?v=2", poster: "/casino/eclipse/moon-background.webp?v=2" },
+  SUN: { video: "/casino/eclipse/sun-background.mp4?v=2", poster: "/casino/eclipse/sun-background.webp?v=2" },
 };
 /**
  * The "Choose volatility" banner at the top of the left rail, which is the Sun / Moon switch: a looping video with a
@@ -54,6 +59,16 @@ const SKIES: Record<EclipseProfile, { video: string; poster: string }> = {
  * box, so it's picked by browser, not by what the browser says it can play.
  */
 const VOLATILITY_BANNER = { safari: "/casino/eclipse/choose-volatility.mov", other: "/casino/eclipse/choose-volatility.webm", poster: "/casino/eclipse/choose-volatility.webp" };
+/**
+ * The game's background music: one 8.42-second phrase of the track, cut where the music repeats itself (on the beat,
+ * with a 40 ms crossfade at the seam) and looped at exactly its length, 404,198 samples at 48 kHz.
+ */
+const MUSIC = { url: "/casino/eclipse/music.m4a", loop: 404198 / 48000 };
+/** The sound each side's switch plays with its flash: "Mighty power" into the Moon, "Inferno" into the Sun. */
+const SWITCH_SOUNDS: Record<EclipseProfile, string> = { MOON: "/casino/eclipse/switch-moon.m4a", SUN: "/casino/eclipse/switch-sun.m4a" };
+/** The Moon side's "Congratulations! You have won 10 free spins" card, shown as its free spins start. */
+/** The side chooser shown as the game opens: the full "Choose volatility" screen, Olympus (the Moon) on the left and Hades (the Sun) on the right, looping. */
+const SIDE_CHOOSER = { video: "/casino/eclipse/choose-side.mp4?v=2", poster: "/casino/eclipse/choose-side.webp" };
 const isSafari = () => typeof navigator !== "undefined" && /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
 /**
  * On both sides the reels sit in the frame's five panels, one every 219 (1095 in all), the same on both so nothing
@@ -141,19 +156,33 @@ function combosFor(spin: EclipseSpinPlay, game: EclipseState["game"], bet: numbe
         count: won.count,
         amount,
         multiplier: won.multiplier,
+        // No line is drawn, and no box or tag: the game shows its wins by their symbols alone.
         reel: {
           cells: shape.slice(0, won.count).map((row, reel) => [reel, row] as [number, number]),
           color: LINE_COLORS[won.line % LINE_COLORS.length],
-          path: shape.map((row, reel) => [reel, row] as [number, number]),
-          label: plainStake(amount),
         },
       };
     });
   if (spin.freeSpinsWon > 0) {
     const cells = spin.landed.flatMap((column, reel) => column.flatMap((cell, row) => (cell === "SCATTER" ? [[reel, row] as [number, number]] : [])));
-    combos.push({ key: "portals", line: null, symbol: "SCATTER", count: cells.length, amount: 0, multiplier: 1, reel: { cells, color: "#ffffff", marks: cells } });
+    combos.push({ key: "portals", line: null, symbol: "SCATTER", count: cells.length, amount: 0, multiplier: 1, reel: { cells, color: "#ffffff" } });
   }
   return combos;
+}
+
+/**
+ * The spin shown before free spins that were bought: the reels land a bonus portal on each of reels 1, 3 and 5, as if
+ * they'd been won, and nothing that pays (reels 1 and 2 share no symbol, so no line can start). It's only for show: the
+ * free spins were bought, and the round is the server's.
+ */
+function portalSpin(paying: EclipsePaying[], reels: number, rows: number, count: number): EclipseSpinPlay {
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
+  const mixed = [...paying].sort(() => Math.random() - 0.5);
+  const first = mixed.slice(0, Math.ceil(mixed.length / 2));
+  const second = mixed.slice(first.length);
+  const landed: EclipseCell[][] = Array.from({ length: reels }, (_, reel) => Array.from({ length: rows }, () => pick(reel === 0 ? first : reel === 1 ? second : paying)));
+  for (const reel of [0, 2, 4]) if (reel < reels) landed[reel][Math.floor(Math.random() * rows)] = "SCATTER";
+  return { free: false, landed, eclipses: [], idle: [], scatters: 3, lines: [], win: 0, freeSpinsWon: count };
 }
 
 /** What a way of playing costs, for a bet. */
@@ -167,8 +196,10 @@ function savedProfile(): EclipseProfile {
   }
 }
 
-/** A banner over the reels: free spins won, or what they paid. */
-type Banner = { title: string; lines: string[]; amount?: number };
+/** A banner over the reels; one with a `card` is the free spins card over the whole game instead, the Moon's or the
+ *  Sun's as `cardSide` says: as they start, "You have won" the count "Free spins"; when they're over, "You have won"
+ *  what they paid "In 10 free spins". */
+type Banner = { title: string; lines: string[]; amount?: number; card?: { won: string; value: string; spins: string }; cardSide?: "MOON" | "SUN" };
 
 /** Where a round's free spins stand. */
 type FreeRun = { at: number; of: number; win: number };
@@ -182,15 +213,6 @@ export function EclipseGame() {
   const toast = useToast();
   const idempotency = useIdempotencyKey();
   const instant = usePrefersReducedMotion();
-  // A touch screen has no Space bar to mention. Read after the page loads, so the server's page and the first draw agree.
-  const [touch, setTouch] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia("(pointer: coarse)");
-    const update = () => setTouch(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
   const reels = useRef<SlotReelsHandle>(null);
 
   const [state, setState] = useState<EclipseState | null>(null);
@@ -206,7 +228,7 @@ export function EclipseGame() {
   const [recent, setRecent] = useState<Array<HouseRecent<EclipseRecord>>>([]);
   const [grid, setGrid] = useState<EclipseCell[][] | null>(null);
   /** The eclipses filling reels now: kept through free spins, cleared on the next paid spin. */
-  const [fills, setFills] = useState<Array<EclipseFill & { key: string }>>([]);
+  const [fills, setFills] = useState<ShownFill[]>([]);
   const [lastWin, setLastWin] = useState<{ amount: number; big: boolean } | null>(null);
   const [missed, setMissed] = useState(false);
   const [combos, setCombos] = useState<Combo[]>([]);
@@ -214,6 +236,8 @@ export function EclipseGame() {
   const [spinning, setSpinning] = useState(false);
   const [free, setFree] = useState<FreeRun | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
+  /** The storm clouds sweeping over the game before the free spins card: a new number each time, so it starts over. */
+  const [storm, setStorm] = useState<number | null>(null);
   const bannerDone = useRef<(() => void) | null>(null);
   const [reelsReady, setReelsReady] = useState(false);
   const [plainGrid, setPlainGrid] = useState(false);
@@ -243,7 +267,7 @@ export function EclipseGame() {
       }
       return merged;
     });
-  /** The intro screen, shown as the game opens unless it's been switched off. */
+  /** The side chooser, shown as the game opens unless the intro screen has been switched off. */
   const [intro, setIntro] = useState(false);
   /** The settings menu and the game history, over the cabinet. */
   const [sheet, setSheet] = useState<"settings" | "history" | null>(null);
@@ -273,9 +297,27 @@ export function EclipseGame() {
     setSettings(kept);
     setIntro(kept.intro);
     setSoundOn(slotSound.on);
+    // The game's music: it starts as the game opens (or on the first tap, if the browser holds it back) and stops when they leave.
+    slotSound.startMusic(MUSIC.url, MUSIC.loop);
+    for (const url of Object.values(SWITCH_SOUNDS)) slotSound.preload(url);
     load().catch((err: Error) => toast.error(err.message));
+    return () => slotSound.stopMusic();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The side's 100× wild's videos are fetched ahead while it's up, so the wild plays at once when it lands.
+  useEffect(() => {
+    if (instant) return;
+    const videos = profile === "MOON" ? [WILD_100.MOON, MOON_WILD] : [WILD_100.SUN, SUN_WILD_250, SUN_WILD];
+    for (const src of videos.flatMap((video) => [video.intro, video.loop])) void fetch(src).catch(() => undefined);
+  }, [profile, instant]);
+
+  // The storm before the Moon side's free spins card is painted ahead, while the game is idle, so it's ready at once.
+  useEffect(() => {
+    if (profile !== "MOON" || instant) return;
+    const timer = setTimeout(() => void prepareStorm(), 1500);
+    return () => clearTimeout(timer);
+  }, [profile, instant]);
 
   useChipBalance(state ? balance : null);
   useRealtime((event) => {
@@ -296,6 +338,26 @@ export function EclipseGame() {
   const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, instant ? 0 : ms * pace.current));
   /** Whether the free spins' opening and closing screens close by themselves: during autoplay with Skip screens on. */
   const skipping = useRef(false);
+
+  const bigWinWords: Record<string, string> = { "Nice!": t("Nice!"), "Great!": t("Great!"), "Mega!": t("Mega!"), "Epic!": t("Epic!") };
+  /** A good win's celebration over the game, and what ends it. */
+  const [celebration, setCelebration] = useState<{ amount: number; times: number; key: number } | null>(null);
+  const celebrated = useRef<(() => void) | null>(null);
+  function celebrate(amount: number, times: number) {
+    setCelebration({ amount, times, key: Date.now() });
+    return new Promise<void>((resolve) => {
+      const finish = () => {
+        window.clearTimeout(fallback);
+        if (celebrated.current !== finish) return;
+        celebrated.current = null;
+        setCelebration(null);
+        resolve();
+      };
+      // Whatever happens to the celebration (the tab asleep, the picture gone), the game never waits on it for long.
+      const fallback = window.setTimeout(finish, 9000);
+      celebrated.current = finish;
+    });
+  }
 
   /** Shows a banner over the reels until it's tapped; during autoplay with Skip screens on, it goes by itself after a moment. */
   function showBanner(next: Banner) {
@@ -318,10 +380,22 @@ export function EclipseGame() {
     setCombos(won);
     setShowing(null);
     return new Promise<void>((resolve) => {
+      // Every winning symbol pulses at once, all the wins together: not one win after another.
       if (won.length === 0) resolve();
-      else if (won.length === 1) reels.current?.present([won[0].reel], () => setShowing(0), resolve);
-      else reels.current?.present([overview(won), ...won.map((combo) => combo.reel)], (index) => setShowing(index === 0 ? null : index - 1), resolve);
+      else reels.current?.present([won.length === 1 ? won[0].reel : overview(won)], () => setShowing(won.length === 1 ? 0 : null), resolve);
     });
+  }
+
+  /** The filled reels go down with the reels as the next spin starts, then are gone. */
+  function dropFills() {
+    if (instant || fills.length === 0) {
+      setFills([]);
+      return;
+    }
+    const drop = DROPS[settings.speed];
+    setFills((current) => current.map((fill) => ({ ...fill, leaving: true })));
+    const last = Math.max(...fills.map((fill) => fill.reel));
+    window.setTimeout(() => setFills((current) => current.filter((fill) => !fill.leaving)), last * drop.stagger + drop.fall + (drop.windUp ? 380 : 0) + 50);
   }
 
   /** The eclipses that landed this spin fill their reels, one after another, and show their multipliers. */
@@ -332,7 +406,9 @@ export function EclipseGame() {
     for (const eclipse of fresh) {
       slotSound.ignite();
       setFills((current) => [...current.filter((fill) => fill.reel !== eclipse.reel), { ...eclipse, key: `${round}:${eclipse.reel}` }]);
-      await wait(750);
+      // A 100× wild (and on the Moon side every eclipse) plays its intro before its god stands in the reel: let it finish.
+      const video = wildVideoFor(profile, eclipse.multiplier);
+      await wait(video && !instant && !skipping.current ? video.introMs : 750);
     }
     if (fresh.length > 0) await wait(350);
   }
@@ -345,12 +421,11 @@ export function EclipseGame() {
     await landing;
     setGrid(spin.landed);
     await expand(spin, round);
+    // No win jingle or counting coins: the game's music plays on.
     const won = moneyOf(spin.win, stake);
-    if (won > 0) {
-      slotSound.win(spin.win >= BIG_WIN);
-      slotSound.coins(countUpTime(won));
-    }
     await Promise.race([present(spin, stake), wait(1800)]);
+    // A good win (15× the bet or more) gets its celebration: the temple, the word and the amount building up.
+    if (spin.win >= GOOD_WIN) await celebrate(won, spin.win);
     return won;
   }
 
@@ -369,12 +444,13 @@ export function EclipseGame() {
     setMissed(false);
     setCombos([]);
     setShowing(null);
-    setFills([]);
+    dropFills();
     reels.current?.clear();
     const stake = bet;
     const side = profile;
     const bought = mode === "BUY" || mode === "SUPER1" || mode === "SUPER2";
-    const landing = bought ? null : (reels.current?.start() ?? null);
+    // Bought free spins spin the reels too: they land the three bonus portals first.
+    const landing = reels.current?.start() ?? null;
     let result: EclipseSpinResult | null = null;
     try {
       const token = await getToken();
@@ -402,7 +478,11 @@ export function EclipseGame() {
     setAuto((current) => (current ? { ...current, left: current.left - 1 } : current));
     try {
       let spins = round.spins;
-      if (!bought) {
+      if (bought) {
+        await playSpin(portalSpin(state.game.paying, state.game.reels, state.game.rows, spins.length), stake, landing, result.id);
+        slotSound.freeSpinsWon();
+        await wait(900);
+      } else {
         const [first, ...rest] = spins;
         spins = rest;
         const won = await playSpin(first, stake, landing, result.id);
@@ -417,6 +497,13 @@ export function EclipseGame() {
       if (spins.length > 0) {
         const count = spins.length;
         setLastWin(null);
+        // The "Congratulations! You have won 10 free spins" card says it all, the Moon's or the Sun's. On the Moon side
+        // a storm rolls over the game first; the card goes up under its flash, and the storm clears to show it.
+        if (side === "MOON" && !instant && !skipping.current) {
+          await prepareStorm();
+          setStorm(Date.now());
+          await new Promise((resolve) => setTimeout(resolve, STORM_COVERED_MS));
+        }
         await showBanner(
           {
             title: t("{count} free spins", { count }),
@@ -424,6 +511,8 @@ export function EclipseGame() {
               bought ? t("{mode} bought.", { mode: t(MODE_NAMES[mode]) }) : t("Three bonus portals!"),
               t("Every eclipse that lands fills its reel and stays until the end, with its multiplier."),
             ],
+            card: { won: t("You have won"), value: String(count), spins: t("Free spins") },
+            cardSide: side,
           },
         );
         setFills([]);
@@ -445,6 +534,12 @@ export function EclipseGame() {
             title: round.capped ? t("Maximum win reached!") : t("Free spins over"),
             lines: [tn(count, "{count} free spin played", "{count} free spins played")],
             amount: freeWin,
+            card: {
+              won: round.capped ? t("Maximum win reached!") : t("You have won"),
+              value: formatMoney(freeWin),
+              spins: tn(count, "In {count} free spin", "In {count} free spins"),
+            },
+            cardSide: side,
           },
         );
         // The filled reels stay in view, as the last free spin left them, until the next spin.
@@ -530,13 +625,16 @@ export function EclipseGame() {
   const chooseProfile = (next: EclipseProfile) => {
     if (next === profile || !idle || switchFx || nextSide) return;
     slotSound.unlock();
-    slotSound.click();
+    for (const url of Object.values(SWITCH_SOUNDS)) slotSound.preload(url);
     if (plainGrid) changeSide(next);
     else setNextSide(next);
   };
+  const closeChooser = () => setIntro(false);
   const changeSide = (next: EclipseProfile) => {
     setProfile(next);
     setNextSide(null);
+    // The side's sound starts with its flash.
+    slotSound.sample(SWITCH_SOUNDS[next]);
     if (!instant) setSwitchFx((last) => ({ side: next, seed: (last?.seed ?? Math.floor(Math.random() * 1000)) + 1 }));
     setFills([]);
     setCombos([]);
@@ -548,13 +646,14 @@ export function EclipseGame() {
   };
   const litReels = new Set(combos.flatMap((combo, index) => (combo.line !== null && (showing === null || showing === index) ? Array.from({ length: combo.count }, (_, reel) => reel) : [])));
   const winCells = new Set(combos.flatMap((combo, index) => (showing === null || showing === index ? combo.reel.cells.map((cell) => cell.join(":")) : [])));
-  const message = free
-    ? t("Free spin {at} of {of}", { at: free.at, of: free.of })
-    : spinning && !lastWin
-      ? t("Good luck!")
-      : lastWin
-        ? <CountedWin amount={lastWin.amount} instant={instant} format={(amount) => t("Win {amount}", { amount })} />
-        : missed && !tooBig(special)
+  // A win shows just under the reel frame (what free spins have paid so far, while they run; their count is on the
+  // card on the left rail), and the bar's message is left blank meanwhile.
+  const shownWin = free ? (free.win > 0 ? free.win : null) : lastWin ? lastWin.amount : null;
+  const message = shownWin !== null
+    ? ""
+    : free || (spinning && !lastWin)
+      ? ""
+      : missed && !tooBig(special)
           ? t("No win this spin")
           : tooBig(special)
             ? featureTooBig(special)
@@ -562,9 +661,7 @@ export function EclipseGame() {
               : paidCost > balance
                 ? t("Balance too low for this bet")
                 : t("Over your limit for one bet")
-            : touch
-              ? t("Tap Spin")
-              : t("Tap Spin or press Space");
+            : "";
 
   /** The Special bets button, on the right rail on both sides: a picture, "Special bets, 2 options", its switch lit while one is on. */
   const specialButton = (
@@ -604,7 +701,7 @@ export function EclipseGame() {
 
           <section
             ref={cabinet}
-            className={`slot-cabinet is-eclipse is-${profile.toLowerCase()}${free ? " is-free" : ""}${fullScreen !== "off" ? " is-full" : ""}`}
+            className={`slot-cabinet is-eclipse is-${profile.toLowerCase()}${free ? " is-free" : ""}${fullScreen !== "off" ? " is-full" : ""}${banner?.card !== undefined ? " is-carded" : ""}`}
             aria-label={state.game.name}
           >
             <video
@@ -620,17 +717,12 @@ export function EclipseGame() {
               disablePictureInPicture
               aria-hidden="true"
             />
-            {/* No title bar: the free spins count and the full screen button float over the top of the sky; on a phone held
+            {/* No title bar: the full screen button floats over the top of the sky; on a phone held
                 sideways, where the game fills the screen, a way back to the Casino too. */}
             <div className="ecl-top">
               <Link className="slot-exit ecl-exit" href="/dashboard/casino" aria-label={t("Leave the game")}>
                 ‹
               </Link>
-              {free ? (
-                <span className="ecl-free-count" role="status">
-                  {t("Free spin {at} of {of}", { at: free.at, of: free.of })} · {formatMoney(free.win)}
-                </span>
-              ) : null}
               <button
                 type="button"
                 className="slot-fullscreen"
@@ -669,17 +761,33 @@ export function EclipseGame() {
                         className={`ecl-vol-pick is-${side.toLowerCase()}${profile === side ? " is-on" : ""}`}
                         disabled={!idle}
                         onClick={() => chooseProfile(side)}
-                        aria-label={`${t(SIDE_NAMES[side])}: ${side === "SUN" ? t("Free spins more often") : t("Bigger free spins")}`}
-                        title={`${t(SIDE_NAMES[side])}: ${side === "SUN" ? t("Free spins more often") : t("Bigger free spins")}`}
+                        aria-label={`${t(SIDE_NAMES[side])}: ${side === "MOON" ? t("Free spins more often") : t("Bigger free spins")}`}
+                        title={`${t(SIDE_NAMES[side])}: ${side === "MOON" ? t("Free spins more often") : t("Bigger free spins")}`}
                       />
                     ))}
                   </div>
                 </div>
                 <div className="ecl-rail-buttons">
+                  {/* While free spins run, the Buy feature picture gives way to the count of those left: "Free spins
+                      left" over the number, gold in its frame (spins-left.webp; red on the Sun side), "Last free spin"
+                      on the last. */}
+                  {free ? (
+                    <div className="ecl-spins-left" role="status" aria-label={t("Free spin {at} of {of}", { at: free.at, of: free.of })}>
+                      {free.of - free.at > 0 ? (
+                        <>
+                          <SpinsLeftWords text={t("Free spins left")} />
+                          <b aria-hidden="true">{free.of - free.at}</b>
+                        </>
+                      ) : (
+                        <SpinsLeftWords text={t("Last free spin")} last />
+                      )}
+                    </div>
+                  ) : (
                   <button type="button" className={`ecl-rail-btn is-buy${menu === "buy" ? " is-open" : ""}`} disabled={!idle || state.closed !== null} onClick={() => setMenu((open) => (open === "buy" ? null : "buy"))} aria-expanded={menu === "buy"}>
                     {/* The button is a picture on both sides: "Buy feature, 3 options" in a gold frame (red and gold on the Sun side). */}
                     <span className="sr-only">{t("Buy feature: 3 options")}</span>
                   </button>
+                  )}
                 </div>
               </aside>
 
@@ -692,15 +800,8 @@ export function EclipseGame() {
                       <span className="ecl-aura is-right" aria-hidden="true" />
                     </>
                   ) : null}
-                  <div className={`casino-window ecl-window${lastWin?.big ? " is-big-win" : ""}`}>
-                    {lastWin?.big && !free && !banner ? (
-                      <div className="casino-big-win" role="status">
-                        <span>{t("Big win!")}</span>
-                        <strong>
-                          <CountedWin amount={lastWin.amount} instant={instant} />
-                        </strong>
-                      </div>
-                    ) : null}
+                  {/* A tap anywhere on the reels while they spin stops them, the same as the stop button. */}
+                  <div className="casino-window ecl-window" onClick={() => spinning && !banner && reels.current?.skip()}>
                     {/* A sky panel behind each reel; the reels draw over them on a clear ground. */}
                     <div className="ecl-reel-panels" aria-hidden="true">
                       {grid.map((_, reel) => (
@@ -725,6 +826,9 @@ export function EclipseGame() {
                               weights={SPIN_WEIGHTS}
                               draw={drawers[side]}
                               instant={instant}
+                              spinNoise={false}
+                              sweep={false}
+                              winZoom={1.25}
                               pace={pace}
                               turbo={turbo}
                               gap={REEL_GAP}
@@ -741,27 +845,9 @@ export function EclipseGame() {
                         );
                       })
                     )}
-                    <EclipseFills fills={fills} lit={litReels} still={instant} rows={state.game.rows} />
+                    <EclipseFills fills={fills} lit={litReels} still={instant} rows={state.game.rows} profile={profile} drop={DROPS[settings.speed]} />
                     {!reelsReady && !plainGrid ? <LoadingSpinner label="Setting up the reels" /> : null}
-                    {intro && !banner && !spinning ? (
-                      <button type="button" className="ecl-banner ecl-intro" onClick={() => setIntro(false)}>
-                        <strong>{state.game.name}</strong>
-                        <span className="ecl-intro-sides">
-                          <span className="is-sun">
-                            <b>{t("Sun")}</b>
-                            {t("Free spins more often")}
-                          </span>
-                          <span className="is-moon">
-                            <b>{t("Moon")}</b>
-                            {t("Bigger free spins")}
-                          </span>
-                        </span>
-                        <span>{t("Eclipse wilds fill their reel with a multiplier of up to 250×. Three bonus portals give 10 free spins, where every eclipse stays to the end.")}</span>
-                        <span>{t("Win up to {times}× the bet.", { times: state.game.maxWin.toLocaleString() })}</span>
-                        <small>{t("Tap to continue")}</small>
-                      </button>
-                    ) : null}
-                    {banner ? (
+                    {banner && banner.card === undefined ? (
                       <button type="button" className="ecl-banner" onClick={() => bannerDone.current?.()}>
                         <strong>{banner.title}</strong>
                         {banner.amount !== undefined ? (
@@ -776,6 +862,23 @@ export function EclipseGame() {
                       </button>
                     ) : null}
                   </div>
+                  {celebration ? (
+                    <EclipseBigWin
+                      key={celebration.key}
+                      amount={celebration.amount}
+                      times={celebration.times}
+                      side={profile}
+                      word={bigWinWords[bigWinTier(celebration.times).word] ?? t("Nice!")}
+                      still={instant}
+                      quick={skipping.current || settings.speed !== "normal"}
+                      onDone={() => celebrated.current?.()}
+                    />
+                  ) : null}
+                  {shownWin !== null ? (
+                    <div className="ecl-under-win" role="status">
+                      <BarWin amount={shownWin} bet={bet} label={t("Win")} instant={instant} />
+                    </div>
+                  ) : null}
                   {switchFx ? <EclipseSwitchFx key={switchFx.seed} side={switchFx.side} seed={switchFx.seed} onDone={() => setSwitchFx((now) => (now?.seed === switchFx.seed ? null : now))} /> : null}
                 </div>
               </div>
@@ -817,47 +920,13 @@ export function EclipseGame() {
                   </button>
                 </div>
                 <div className="ecl-readout">
-                  <button type="button" className="ecl-readout-row" onClick={() => change({ coins: !settings.coins })} aria-label={t("Switch between coins and cash")}>
+                  <div className="ecl-readout-row">
                     <span>{settings.coins ? t("Credit (coins)") : t("Credit")}</span>
                     <b>{settings.coins ? coinsOf(balance).toLocaleString() : plainMoney(balance)}</b>
-                  </button>
-                  <div className="ecl-readout-bet">
-                    <button
-                      type="button"
-                      className="ecl-readout-row"
-                      aria-expanded={menu === "bet"}
-                      aria-label={`${t("Change the bet")}: ${formatStake(paidCost)}`}
-                      onClick={() => setMenu((open) => (open === "bet" ? null : "bet"))}
-                      disabled={!idle}
-                    >
-                      <span>{settings.coins ? t("Bet (coins)") : special === "NORMAL" ? t("Bet") : t(MODE_NAMES[special])}</span>
-                      <b>{settings.coins ? coinsOf(paidCost).toLocaleString() : plainStake(paidCost)}</b>
-                    </button>
-                      {menu === "bet" && idle ? (
-                        <div className="book-auto-menu book-bet-menu ecl-pop" role="dialog" aria-label={t("Total bet")}>
-                          <strong>{t("Total bet")}</strong>
-                          <span className="muted">
-                            {t("Bet multiplier {coins}×: a normal spin is {coins} coins of a tenth of the bet each.", { coins: coinsPerBet })}
-                          </span>
-                          <div className="book-auto-counts">
-                            {allowedBets.map((value) => (
-                              <button
-                                key={value}
-                                type="button"
-                                className={`slot-btn${value === bet ? " is-on" : ""}`}
-                                aria-pressed={value === bet}
-                                disabled={value > balance}
-                                onClick={() => {
-                                  chooseBet(value);
-                                  setMenu(null);
-                                }}
-                              >
-                                {formatStake(value)}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      ) : null}
+                  </div>
+                  <div className="ecl-readout-row">
+                    <span>{settings.coins ? t("Bet (coins)") : special === "NORMAL" ? t("Bet") : t(MODE_NAMES[special])}</span>
+                    <b>{settings.coins ? coinsOf(paidCost).toLocaleString() : plainStake(paidCost)}</b>
                   </div>
                   <div className={`ecl-readout-row is-win${lastWin ? " is-on" : ""}`} aria-hidden={!lastWin}>
                     <span>{t("Win")}</span>
@@ -866,14 +935,14 @@ export function EclipseGame() {
                 </div>
               </div>
 
-              <div className={`ecl-bar-msg${lastWin ? " is-win" : ""}`}>
+              <div className="ecl-bar-msg">
                 <span className="cab-panel-text" aria-live="polite">
                   {message}
                 </span>
                 <div className={`casino-combos${combos.length === 0 ? " is-empty" : ""}`} role="group" aria-label={t("Your wins on this spin")}>
                   {combos.map((combo, index) => (
                     <span key={combo.key} className={`casino-combo${showing === index ? " is-showing" : ""}`} style={{ "--combo-color": combo.reel.color } as CSSProperties}>
-                      <span className="casino-combo-name">{combo.line === null ? t("Free spins") : t("Line {number}", { number: combo.line })}</span>
+                      {combo.line === null ? <span className="casino-combo-name">{t("Free spins")}</span> : null}
                       <span className="casino-combo-symbols">
                         <SymbolPicture profile={profile} symbol={combo.symbol} alt={t(SYMBOL_NAMES[combo.symbol][profile])} />×{combo.count}
                       </span>
@@ -900,13 +969,27 @@ export function EclipseGame() {
                     aria-label={banner ? t("Continue") : auto ? t("Stop autoplay") : spinning ? t("Stop") : t("Spin")}
                     title={banner ? t("Continue") : auto ? t("Stop autoplay") : spinning ? t("Stop") : t("Spin")}
                   >
-                    <svg viewBox="7 7 50 50" aria-hidden="true">
-                      <path d="M16 26.2A17 17 0 0 1 46.7 23.5M48 37.8A17 17 0 0 1 17.3 40.5" />
-                      <polygon points="54.1 19.2 39.4 27.7 49 32" />
-                      <polygon points="9.9 44.8 24.6 36.2 15 32" />
+                    {/* Two thick arrows chasing round: one over the top ending pointing down on the right, the same turned
+                        round under the bottom. */}
+                    {spinning && !auto && !banner ? (
+                      // While the reels spin it's a stop button: a red rounded square.
+                      <span className="ecl-spin-stop" aria-hidden="true" />
+                    ) : (
+                    <svg viewBox="0 0 64 64" aria-hidden="true">
+                      {[0, 180].map((turn) => (
+                        <g key={turn} transform={`rotate(${turn} 32 32)`}>
+                          <path d="M13.6 27.1A19 19 0 0 1 44.7 17.9" />
+                          <polygon points="51.4 10.5 38 25.3 52.9 25.3" />
+                        </g>
+                      ))}
                     </svg>
+                    )}
                     {auto ? <b className="ecl-spin-count">{auto.left}</b> : null}
                   </button>
+                  {/* The white crown on the button's top left: a long prong up and left, a horn up, a thin one left. */}
+                  <svg className="ecl-spin-crown" viewBox="0 0 60 60" aria-hidden="true">
+                    <path d="M0 46.7C8.3 43.3 21.7 41.7 30 42.5C23.3 34.2 13.3 20.8 5 9.2C18.3 17.5 31.7 25.8 41.7 29.2C40 19.2 38.3 9.2 39.2 0C48.3 12.5 55 25.8 59.2 39.2L60 60L35 60C25 52.5 11.7 48.3 0 46.7Z" />
+                  </svg>
                   <div className={`ecl-pill${auto ? " is-on" : ""}`}>
                     <button
                       type="button"
@@ -996,6 +1079,50 @@ export function EclipseGame() {
               </div>
             </footer>
 
+            {/* The side chooser, as the game opens (unless the intro screen is switched off): the "Choose volatility" screen
+                over the game, played as it was made, with a button over each half: Olympus on the left for the Moon side,
+                Hades on the right for the Sun side. It has no close: the Player picks a side (the one already played just closes it). */}
+            {/* A card banner: the free spins card in the middle of the game, clouds filling the bottom, the game's buttons
+                showing over them (but not pressable: pressing anywhere continues). */}
+            {banner?.card !== undefined ? (
+              <button type="button" className={`ecl-card-banner${banner.cardSide === "SUN" ? " is-sun" : ""}`} onClick={() => bannerDone.current?.()} aria-label={`${banner.title}. ${t("Tap to continue")}`}>
+                <span className="ecl-card-banner-stage">
+                  {banner.cardSide === "SUN" ? (
+                    <EclipseSunCard {...banner.card} title={`${t("Congratulations")}!`} press={t("Press anywhere to continue")} still={instant} />
+                  ) : (
+                    <EclipseFreeSpinsCard {...banner.card} title={`${t("Congratulations")}!`} press={t("Press anywhere to continue")} still={instant} />
+                  )}
+                </span>
+                {banner.cardSide === "SUN" ? null : <EclipseCloudBank still={instant} />}
+              </button>
+            ) : null}
+            {storm !== null ? <EclipseStormSweep key={storm} onDone={() => setStorm(null)} /> : null}
+            {intro && idle ? (
+              <div className="ecl-side-chooser">
+                <div className="ecl-side-chooser-screen" role="dialog" aria-modal="true" aria-label={t("Side")}>
+                  <video src={SIDE_CHOOSER.video} poster={SIDE_CHOOSER.poster} autoPlay={!instant} loop muted playsInline preload="auto" disablePictureInPicture aria-hidden="true" />
+                  <div role="radiogroup" aria-label={t("Side")}>
+                    {(["MOON", "SUN"] as const)
+                      .filter((side) => state.game.profiles.includes(side))
+                      .map((side) => (
+                        <button
+                          key={side}
+                          type="button"
+                          role="radio"
+                          aria-checked={profile === side}
+                          className={`ecl-side-pick is-${side.toLowerCase()}`}
+                          onClick={() => {
+                            closeChooser();
+                            chooseProfile(side);
+                          }}
+                          aria-label={`${t(SIDE_NAMES[side])}: ${side === "MOON" ? t("Free spins more often") : t("Bigger free spins")}`}
+                          title={`${t(SIDE_NAMES[side])}: ${side === "MOON" ? t("Free spins more often") : t("Bigger free spins")}`}
+                        />
+                      ))}
+                  </div>
+                </div>
+              </div>
+            ) : null}
             {/* Buying opens the Buy feature card: the three buys (their prices at the bet now), and the base bet with − and
                 + under them. On the Moon side it's a gold-framed blue card, on the Sun side a gold-framed red one. */}
             {menu === "buy" && idle ? (
@@ -1086,20 +1213,43 @@ export function EclipseGame() {
                 </div>
               </div>
             ) : null}
+            {/* Confirm buy is the user's card: the picture (confirm-card.webp; confirm-card-sun.webp, red, on the Sun side)
+                with its frame, title, back arrow, cross and Cancel / Yes drawn in it, and the buy, its price and what it
+                gives written in its panel. The arrow and Cancel go back to the Buy feature card; the cross closes both. */}
             {confirmBuy ? (
-              <div className="ecl-confirm" role="dialog" aria-modal="true" aria-labelledby="ecl-confirm-title">
-                <div className="ecl-confirm-card">
-                  <strong id="ecl-confirm-title">{t("Buy {mode}?", { mode: t(MODE_NAMES[confirmBuy]) })}</strong>
-                  <span>{buyBlurb(confirmBuy, profile, state.game, t)}</span>
-                  <b>{formatMoney(costOf(state.game, profile, confirmBuy, bet))}</b>
-                  <div className="ecl-confirm-buttons">
-                    <button type="button" className="slot-btn" onClick={() => setConfirmBuy(null)}>
-                      {t("Cancel")}
-                    </button>
-                    <button type="button" className="slot-btn is-on" disabled={tooBig(confirmBuy)} onClick={() => void play(confirmBuy)}>
-                      {t("Yes, buy")}
-                    </button>
-                  </div>
+              <div className="ecl-confirm">
+                <EscapeCloses onClose={() => setConfirmBuy(null)} />
+                <div className={`ecl-confirm-pic is-${confirmBuy.toLowerCase()}${profile === "SUN" ? " is-sun" : ""}`} role="dialog" aria-modal="true" aria-labelledby="ecl-confirm-title" aria-describedby="ecl-confirm-what">
+                  <strong id="ecl-confirm-title" className="ecl-confirm-name" style={fitConfirm(t(MODE_NAMES[confirmBuy]), 20)}>
+                    {t(MODE_NAMES[confirmBuy])}
+                  </strong>
+                  <b className="ecl-confirm-price">{formatStake(costOf(state.game, profile, confirmBuy, bet))}</b>
+                  {(() => {
+                    const lines =
+                      confirmBuy === "SUPER2"
+                        ? [t("One guaranteed expanding"), t("wild with {times}× multiplier", { times: state.game.super2Multiplier[profile] })]
+                        : [confirmBuy === "BUY" ? t("Standard free spins") : t("One guaranteed expanding wild")];
+                    return (
+                      <small id="ecl-confirm-what" className="ecl-confirm-what" style={fitConfirm(lines.reduce((a, b) => (b.length > a.length ? b : a)), 31)}>
+                        {lines.map((line) => (
+                          <span key={line}>{line}</span>
+                        ))}
+                      </small>
+                    );
+                  })()}
+                  <button type="button" className="ecl-confirm-hit is-back" onClick={() => setConfirmBuy(null)} aria-label={t("Back")} title={t("Back")} />
+                  <button
+                    type="button"
+                    className="ecl-confirm-hit is-close"
+                    onClick={() => {
+                      setConfirmBuy(null);
+                      setMenu(null);
+                    }}
+                    aria-label={t("Close")}
+                    title={t("Close")}
+                  />
+                  <button type="button" className="ecl-confirm-hit is-cancel" onClick={() => setConfirmBuy(null)} aria-label={t("Cancel")} />
+                  <button type="button" className="ecl-confirm-hit is-yes" disabled={tooBig(confirmBuy)} onClick={() => void play(confirmBuy)} aria-label={t("Yes, buy")} />
                 </div>
               </div>
             ) : null}
@@ -1107,7 +1257,7 @@ export function EclipseGame() {
               <div className="ecl-confirm" role="dialog" aria-modal="true" aria-label={t("Settings")} onMouseDown={(event) => event.target === event.currentTarget && setSheet(null)}>
                 <div className="ecl-confirm-card ecl-sheet">
                   <strong>{t("Settings")}</strong>
-                  <Toggle label={t("Intro screen")} note={t("Shows the game's introduction as it opens.")} on={settings.intro} onChange={(on) => change({ intro: on })} />
+                  <Toggle label={t("Intro screen")} note={t("Shows the side chooser as the game opens.")} on={settings.intro} onChange={(on) => change({ intro: on })} />
                   <Toggle
                     label={t("Sound effects")}
                     note={t("The game's sounds: reels, wins and features.")}
@@ -1164,28 +1314,218 @@ export function EclipseGame() {
 
 const TIME: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
 
-/** What a purchase gives, in a line. */
-function buyBlurb(mode: EclipseMode, profile: EclipseProfile, game: EclipseState["game"], t: I18n["t"]) {
-  if (mode === "BUY") return t("{count} free spins, as if three portals had landed.", { count: game.freeSpins });
-  if (mode === "SUPER1") return t("{count} free spins; the first lands an eclipse with a random multiplier.", { count: game.freeSpins });
-  return t("{count} free spins; the first lands an eclipse with {times}×.", { count: game.freeSpins, times: game.super2Multiplier[profile] });
+/**
+ * A win in the middle of the bar, as the user's picture has it: "WIN" in gold, the amount in white, both large. The
+ * amount builds up to the win rather than showing it at once: from what it showed before (nothing, for a new win;
+ * the total so far, as free spins add to it), easing off as it arrives, for longer the bigger the win is against the
+ * bet (from about a second to three). Screen readers get the amount it's going to.
+ */
+function BarWin({ amount, bet, label, instant }: { amount: number; bet: number; label: string; instant: boolean }) {
+  const [shown, setShown] = useState(instant ? amount : 0);
+  const from = useRef(shown);
+  from.current = shown;
+  useEffect(() => {
+    const start = from.current;
+    if (instant || amount <= start) {
+      setShown(amount);
+      return;
+    }
+    const duration = Math.min(3000, 900 + 450 * Math.log2(1 + (amount - start) / Math.max(bet, 0.01)));
+    const began = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      const progress = Math.min(1, (now - began) / duration);
+      const eased = 1 - (1 - progress) ** 2;
+      setShown(progress < 1 ? Math.floor((start + (amount - start) * eased) * 100) / 100 : amount);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [amount, bet, instant]);
+  return (
+    <span className="ecl-bar-win">
+      <span aria-hidden="true">
+        <em>{label}</em> <b>{formatMoney(shown)}</b>
+      </span>
+      <span className="sr-only">
+        {label} {formatMoney(amount)}
+      </span>
+    </span>
+  );
 }
 
-/** The eclipses filling their reels, over the reels: a column each, its multiplier on a badge. */
-function EclipseFills({ fills, lit, still, rows }: { fills: Array<EclipseFill & { key: string }>; lit: Set<number>; still: boolean; rows: number }) {
+/** The words on the free spins left card, as the picture they're from sets them: "Free" over "spins left" (the first
+ *  word, then the rest), or on the last spin a word a line. A long line is set smaller (--fit) to stay in the panel. */
+function SpinsLeftWords({ text, last = false }: { text: string; last?: boolean }) {
+  const words = text.split(" ");
+  const lines = last ? words : [words[0], words.slice(1).join(" ")].filter(Boolean);
+  const longest = Math.max(...lines.map((line) => line.length));
   return (
-    <div className="ecl-fills" aria-hidden={fills.length === 0}>
+    <strong className={last ? "is-last" : undefined} style={{ "--fit": Math.min(1, 10 / longest) } as CSSProperties} aria-hidden="true">
+      {lines.map((line, index) => (
+        <span key={index}>{line}</span>
+      ))}
+    </strong>
+  );
+}
+
+/** Confirm buy's lines keep inside its panel: past `fits` letters, a line is set smaller in step (--fit, a share of its size). */
+const fitConfirm = (text: string, fits: number) => ({ "--fit": Math.min(1, fits / Math.max(1, text.length)) }) as CSSProperties;
+
+/**
+ * The 100× eclipse wild: instead of the disc and badge, the whole reel plays the user's animation for the side. A
+ * burst of light (`intro`, once, as it lands), then the fire king (Sun) or Zeus (Moon) standing under "WILD 100x",
+ * looping (`loop`); `poster` is his still, for reduced motion.
+ */
+const WILD_100_TIMES = 100;
+/** A reel an eclipse fills, as shown: `leaving` once the next spin has started and it's going down with its reel. */
+type ShownFill = EclipseFill & { key: string; leaving?: boolean };
+
+/**
+ * How a filled reel goes down when the next spin starts, at each speed: as its reel does (slot-reels' paces). Reels
+ * start `stagger` ms apart (pixi-reels' spinDelay); at normal speed ("streak") each first winds up, and then the reel's
+ * strip, which runs half a cell a frame, carries the fill out of the bottom in about `fall` ms.
+ */
+const DROPS: Record<Speed, { stagger: number; fall: number; windUp: boolean }> = {
+  normal: { stagger: 145, fall: 240, windUp: true },
+  quick: { stagger: 100, fall: 420, windUp: false },
+  turbo: { stagger: 30, fall: 330, windUp: false },
+};
+
+const WILD_100: Record<EclipseProfile, { intro: string; loop: string; poster: string; introMs: number }> = {
+  SUN: {
+    intro: "/casino/eclipse/sun-wild-100-intro.mp4",
+    loop: "/casino/eclipse/sun-wild-100-loop.mp4",
+    poster: "/casino/eclipse/sun-wild-100.webp",
+    introMs: 2900,
+  },
+  MOON: {
+    intro: "/casino/eclipse/moon-wild-100-intro.mp4",
+    loop: "/casino/eclipse/moon-wild-100-loop.mp4",
+    poster: "/casino/eclipse/moon-wild-100.webp",
+    introMs: 4000,
+  },
+};
+
+/**
+ * The Moon side's eclipse wild below 100×, after the user's recording: Hades and Zeus face off on Olympus' steps, Zeus
+ * falls to his knees and in a burst of lightning Hades stands in the reel (`intro`), then he waits there, fire in his
+ * crown (`loop`). The recording's own numbers are cut off; "WILD" and the real multiplier are lettered above him.
+ */
+const MOON_WILD = {
+  intro: "/casino/eclipse/moon-wild-x-intro.mp4",
+  loop: "/casino/eclipse/moon-wild-x-loop.mp4",
+  poster: "/casino/eclipse/moon-wild-x.webp",
+  introMs: 3200,
+};
+
+/**
+ * The Sun side's 250× wild (the one Super free spins 2 is sure to land there), after the user's recording: a wall of
+ * fire that burns away to Zeus, lightning in his hand, under "WILD 250X" (in the picture itself).
+ */
+const SUN_WILD_250 = {
+  intro: "/casino/eclipse/sun-wild-250-intro.mp4?v=2",
+  loop: "/casino/eclipse/sun-wild-250-loop.mp4",
+  poster: "/casino/eclipse/sun-wild-250.webp",
+  introMs: 2700,
+};
+const WILD_250_TIMES = 250;
+
+/**
+ * The Sun side's eclipse wild at every other multiplier, after the user's recording: a wall of fire, Zeus calls down
+ * lightning on the army below Olympus, then the fire again and he stands in the reel (`intro`), lightning in his hand
+ * (`loop`). The recording's own numbers are cut off; "WILD" and the real multiplier are lettered above him.
+ */
+const SUN_WILD = {
+  intro: "/casino/eclipse/sun-wild-x-intro.mp4?v=4",
+  loop: "/casino/eclipse/sun-wild-x-loop.mp4?v=4",
+  poster: "/casino/eclipse/sun-wild-x.webp?v=3",
+  introMs: 5050,
+  /** The fire has burnt away by here, and "WILD" and the multiplier come in over the battle. */
+  titleMs: 800,
+};
+
+/** Which animation a filled reel plays: the side's 100× wild, the Sun's 250×, or the side's own for the rest. */
+const wildVideoFor = (profile: EclipseProfile, multiplier: number) =>
+  multiplier === WILD_100_TIMES ? WILD_100[profile] : profile === "SUN" ? (multiplier === WILD_250_TIMES ? SUN_WILD_250 : SUN_WILD) : MOON_WILD;
+/** Whether the reel's animation has its multiplier lettered in the picture already. */
+const lettered = (profile: EclipseProfile, multiplier: number) => multiplier === WILD_100_TIMES || (profile === "SUN" && multiplier === WILD_250_TIMES);
+
+/** "WILD" over the multiplier ("25X"), in the gold capitals of the free spins card, for the Moon side's duel reel. */
+function WildTitle({ multiplier }: { multiplier: number }) {
+  const id = `ecl-wild-gold-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const lines = ["WILD", `${multiplier}X`].map((text) => {
+    const scale = Math.min(1, 370 / letteringWidth(text));
+    return linePath(text, scale, 1).d;
+  });
+  return (
+    <svg className="ecl-fill-title" viewBox="-200 -6 400 236" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff7a8" />
+          <stop offset="0.35" stopColor="#ffd83a" />
+          <stop offset="0.55" stopColor="#ffb41a" />
+          <stop offset="0.8" stopColor="#f27a0e" />
+          <stop offset="1" stopColor="#ffcf3c" />
+        </linearGradient>
+      </defs>
+      {lines.map((d, index) => (
+        <g key={index} transform={`translate(0 ${104 + index * 116})`} fillRule="evenodd" strokeLinejoin="round">
+          <path d={d} transform="translate(0 7)" fill="#2a0800" stroke="#2a0800" strokeWidth={14} />
+          <path d={d} fill={`url(#${id})`} stroke="#5a1800" strokeWidth={9} paintOrder="stroke" />
+          <path d={d} fill="none" stroke="#fffbd0" strokeOpacity={0.6} strokeWidth={2} />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** A filled reel's animation: the intro playing over the loop (already started underneath), then gone; with `title`,
+ *  the lettering above, popping in as the intro ends. */
+function WildVideo({ art, fresh, still, title }: { art: { intro: string; loop: string; poster: string; titleMs?: number }; fresh: boolean; still: boolean; title?: number }) {
+  const [burst, setBurst] = useState(fresh && !still);
+  // The lettering pops in as the intro ends, or `titleMs` into it where the art says (as its fire clears).
+  const [titled, setTitled] = useState(!burst);
+  const titleTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(titleTimer.current), []);
+  const heading = title !== undefined && (titled || !burst) ? <WildTitle multiplier={title} /> : null;
+  const startTitle = (video: HTMLVideoElement) => {
+    if (art.titleMs === undefined || titleTimer.current !== undefined) return;
+    titleTimer.current = window.setTimeout(() => setTitled(true), Math.max(0, art.titleMs - video.currentTime * 1000));
+  };
+  if (still) {
+    return (
+      <>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="ecl-fill-video" src={art.poster} alt="" />
+        {heading}
+      </>
+    );
+  }
+  return (
+    <>
+      <video className="ecl-fill-video" src={art.loop} poster={art.poster} autoPlay loop muted playsInline preload="auto" disablePictureInPicture />
+      {burst ? <video className="ecl-fill-video" src={art.intro} autoPlay muted playsInline preload="auto" disablePictureInPicture onPlaying={(event) => startTitle(event.currentTarget)} onEnded={() => setBurst(false)} onError={() => setBurst(false)} /> : null}
+      {heading}
+    </>
+  );
+}
+
+/** The eclipses filling their reels, over the reels: a column each, playing its animation (wildVideoFor). */
+function EclipseFills({ fills, lit, still, rows, profile, drop }: { fills: ShownFill[]; lit: Set<number>; still: boolean; rows: number; profile: EclipseProfile; drop: (typeof DROPS)[Speed] }) {
+  /** Going down: after the reels to its left, as the reel under it starts. */
+  const leaving = (fill: ShownFill) =>
+    fill.leaving ? { className: ` is-leaving${drop.windUp ? " is-winding" : ""}`, style: { "--drop-delay": `${fill.reel * drop.stagger}ms`, "--drop-fall": `${drop.fall}ms`, "--rows": rows } as Record<string, string | number> }
+      : { className: "", style: {} as Record<string, string | number> };
+  return (
+    <div className={`ecl-fills${fills.some((fill) => fill.leaving) ? " is-dropping" : ""}`} aria-hidden={fills.length === 0}>
       {fills.map((fill) => (
         <div
           key={fill.key}
-          className={`ecl-fill${fill.fresh && !still ? " is-growing" : ""}${lit.has(fill.reel) ? " is-lit" : ""}`}
-          style={{ "--reel": fill.reel, "--from": `${(((fill.row ?? Math.floor(rows / 2)) + 0.5) / rows) * 100}%` } as CSSProperties}
+          className={`ecl-fill is-video${lettered(profile, fill.multiplier) ? "" : ` is-titled is-${profile.toLowerCase()}`}${lit.has(fill.reel) ? " is-lit" : ""}${leaving(fill).className}`}
+          style={{ "--reel": fill.reel, ...leaving(fill).style } as CSSProperties}
           role="img"
           aria-label={`×${fill.multiplier}`}
         >
-          <span className="ecl-fill-corona" />
-          <span className="ecl-fill-disc">WILD</span>
-          <b className="ecl-fill-badge">×{fill.multiplier}</b>
+          <WildVideo art={wildVideoFor(profile, fill.multiplier)} fresh={fill.fresh} still={still} title={lettered(profile, fill.multiplier) ? undefined : fill.multiplier} />
         </div>
       ))}
     </div>
@@ -1221,7 +1561,10 @@ function PlainGrid({ grid, profile, lit }: { grid: EclipseCell[][]; profile: Ecl
 function Rules({ game, bet, profile, onClose, i18n }: { game: EclipseState["game"]; bet: number; profile: EclipseProfile; onClose: () => void; i18n: I18n }) {
   const { t } = i18n;
   const money = (times: number) => formatMoney(moneyOf(times, bet));
-  const paying: Array<EclipsePaying | "WILD"> = [...game.paying, "WILD"];
+  // In the paytable's order: Zeus (the fire king), Pegasus (the wolves), the eagle, the helmet, the chalice, the cards.
+  const order: string[] = ["ORB", "STAR", "PLANET", "COMET", "HOURGLASS"];
+  const rank = (symbol: string) => (order.includes(symbol) ? order.indexOf(symbol) : order.length);
+  const paying: Array<EclipsePaying | "WILD"> = [...[...game.paying].sort((a, b) => rank(a) - rank(b)), "WILD"];
   const section = (title: string, body: ReactNode) => (
     <div className="stack-tight">
       <strong>{title}</strong>
@@ -1257,7 +1600,7 @@ function Rules({ game, bet, profile, onClose, i18n }: { game: EclipseState["game
         </div>
         {section(
           t("Two sides"),
-          <p style={{ margin: 0 }}>{t("Pick the Sun or the Moon. The pays and the normal spins are the same, and the look changes; on the Sun side free spins come more often but pay less on average, on the Moon side they come less often and pay more.")}</p>,
+          <p style={{ margin: 0 }}>{t("Pick the Sun or the Moon. The pays and the normal spins are the same, and the look changes; on the Moon side free spins come more often but pay less on average, on the Sun side they come less often and pay more.")}</p>,
         )}
         {section(
           t("Wilds and eclipses"),

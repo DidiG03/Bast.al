@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">
+  <defs>
+    <linearGradient id="cave" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#140d0a"/>
+      <stop offset="0.55" stop-color="#2b1d15"/>
+      <stop offset="1" stop-color="#0e0806"/>
+    </linearGradient>
+    <radialGradient id="torch" cx="0.5" cy="1.05" r="0.75">
+      <stop offset="0" stop-color="#ff9d2e" stop-opacity="0.65"/>
+      <stop offset="1" stop-color="#ff9d2e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="violet" cx="0.12" cy="0.2" r="0.45">
+      <stop offset="0" stop-color="#a060ff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#a060ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blue" cx="0.9" cy="0.25" r="0.4">
+      <stop offset="0" stop-color="#46aaff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#46aaff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff2a8"/>
+      <stop offset="0.5" stop-color="#ffc21f"/>
+      <stop offset="1" stop-color="#c46a00"/>
+    </linearGradient>
+    <linearGradient id="ruby" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8a9c"/>
+      <stop offset="1" stop-color="#b00c28"/>
+    </linearGradient>
+    <linearGradient id="emerald" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7ff0b2"/>
+      <stop offset="1" stop-color="#087a3c"/>
+    </linearGradient>
+    <linearGradient id="sapphire" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8fc0ff"/>
+      <stop offset="1" stop-color="#1238a8"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#cave)"/>
+  <rect width="640" height="400" fill="url(#violet)"/>
+  <rect width="640" height="400" fill="url(#blue)"/>
+  <rect width="640" height="400" fill="url(#torch)"/>
+  <!-- The cave's mouth: rough rock round the edges. -->
+  <path d="M0 0H640V60Q600 40 560 70T470 52Q430 30 380 50T300 40Q250 20 210 48T120 46Q70 30 40 64L0 80Z" fill="#0a0604"/>
+  <path d="M0 400V300Q30 280 60 310T130 300Q170 330 220 318L240 400Z" fill="#0a0604"/>
+  <path d="M640 400V290Q610 270 580 300T510 296Q470 320 430 312L410 400Z" fill="#0a0604"/>
+  <!-- Crystal clusters glowing in the walls. -->
+  <g opacity="0.9">
+    <polygon points="40,150 52,104 64,150" fill="#b980ff"/>
+    <polygon points="58,152 74,92 88,152" fill="#8a4be0"/>
+    <polygon points="82,150 92,118 102,150" fill="#d3a8ff"/>
+    <polygon points="560,160 574,110 588,160" fill="#6aa8ff"/>
+    <polygon points="582,162 600,96 616,162" fill="#2f6fd8"/>
+    <polygon points="608,160 618,128 628,160" fill="#a9ceff"/>
+  </g>
+  <!-- Three big gems tumbling down. -->
+  <g transform="translate(170 150) rotate(-14)">
+    <polygon points="0,-58 41,-41 58,0 41,41 0,58 -41,41 -58,0 -41,-41" fill="#5c0012"/>
+    <polygon points="0,-29 21,-21 29,0 21,21 0,29 -21,21 -29,0 -21,-21" fill="url(#ruby)" stroke="#fff" stroke-opacity="0.5" stroke-width="2"/>
+    <polygon points="0,-58 41,-41 21,-21 0,-29" fill="#ff6b81"/>
+    <polygon points="-41,-41 0,-58 0,-29 -21,-21" fill="#ff98a8"/>
+    <path d="M-14 -16Q-12 -12 -8 -12Q-12 -10 -14 -6Q-16 -10 -20 -12Q-16 -12 -14 -16Z" fill="#fff"/>
+  </g>
+  <g transform="translate(470 140) rotate(12)">
+    <polygon points="-38,-56 38,-56 52,-40 52,40 38,56 -38,56 -52,40 -52,-40" fill="#03401f"/>
+    <polygon points="-20,-30 20,-30 28,-22 28,22 20,30 -20,30 -28,22 -28,-22" fill="url(#emerald)" stroke="#fff" stroke-opacity="0.5" stroke-width="2"/>
+    <polygon points="-38,-56 38,-56 20,-30 -20,-30" fill="#5fe39a"/>
+    <polygon points="-52,-40 -38,-56 -20,-30 -28,-22" fill="#8ff0bc"/>
+  </g>
+  <g transform="translate(320 92) rotate(4)">
+    <ellipse cx="0" cy="0" rx="40" ry="50" fill="#061a5c"/>
+    <ellipse cx="0" cy="0" rx="20" ry="26" fill="url(#sapphire)" stroke="#fff" stroke-opacity="0.5" stroke-width="2"/>
+    <path d="M-40 0A40 50 0 0 1 0 -50L0 -26A20 26 0 0 0 -20 0Z" fill="#6aa8ff"/>
+  </g>
+  <!-- The name, on a carved plaque. -->
+  <g transform="translate(320 286)">
+    <rect x="-240" y="-62" width="480" height="124" rx="22" fill="#3e2f20" stroke="#e0ad44" stroke-width="6"/>
+    <rect x="-226" y="-48" width="452" height="96" rx="14" fill="none" stroke="#1a110a" stroke-width="3"/>
+    <text x="0" y="-14" text-anchor="middle" font-family="Lilita One, Arial Black, sans-serif" font-size="34" letter-spacing="6" fill="#b9e3ff">CRYSTAL</text>
+    <text x="0" y="40" text-anchor="middle" font-family="Lilita One, Arial Black, sans-serif" font-size="62" letter-spacing="3" fill="#6b3300">QUARRY</text>
+    <text x="0" y="36" text-anchor="middle" font-family="Lilita One, Arial Black, sans-serif" font-size="62" letter-spacing="3" fill="url(#gold)">QUARRY</text>
+  </g>
+  <text x="320" y="388" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="18" letter-spacing="2" fill="#ffd56a">117,649 WAYS</text>
+</svg>

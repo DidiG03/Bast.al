@@ -1,0 +1,1070 @@
+/*
+ * Crystal Quarry: a temple video behind the cabinet, a carved stone frame round six reels of 2 to 7 stones, and gold
+ * for what wins. Everything that moves animates transform and opacity only (no SVG filters or blend modes), so it
+ * stays smooth in Safari.
+ */
+
+.quarry-cabinet {
+  container-type: inline-size;
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow: hidden;
+  border-radius: 16px;
+  padding-bottom: 0.6rem;
+  color: #fff4df;
+  font-family: "Lilita One", system-ui, sans-serif;
+  font-synthesis: style;
+  /* Shown only until the background video paints. The still is the same frame as the video's poster. */
+  background: #140d0a url("/casino/quarry/background.jpg") 50% 50% / cover no-repeat;
+  box-shadow: 0 0 0 4px #0d0806, 0 0 0 6px #6b4b22, 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* The temple sits behind the frame, the name and the bar, in both paid spins and free spins. */
+.quarry-bg-video {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+}
+
+.quarry-cabinet.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  border-radius: 0;
+  justify-content: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) max(0.6rem, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+}
+
+.quarry-cabinet:fullscreen {
+  width: 100%;
+  height: 100%;
+}
+
+/* ——— The top: the way out, the name, the ways ——— */
+
+.quarry-top {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0.9rem 0;
+}
+
+.quarry-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.9;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.quarry-logo span {
+  font-size: clamp(0.8rem, 2.4cqi, 1.05rem);
+  color: #b9e3ff;
+  text-shadow: 0 0 10px rgba(110, 190, 255, 0.7), 0 2px 0 #102638;
+}
+
+.quarry-logo strong {
+  font-weight: 400;
+  font-size: clamp(1.5rem, 5.4cqi, 2.4rem);
+  color: #ffd56a;
+  text-shadow: 0 2px 0 #8a4b00, 0 4px 0 #3a1d00, 0 0 18px rgba(255, 180, 40, 0.45);
+}
+
+.quarry-ways {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 5.4rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #3a2a1c, #1d140d);
+  box-shadow: inset 0 0 0 2px #8a6a33, inset 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.quarry-ways strong {
+  font-weight: 400;
+  font-size: clamp(1rem, 3.2cqi, 1.4rem);
+  color: #ffe08a;
+  font-variant-numeric: tabular-nums;
+}
+
+.quarry-ways small {
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #d7c3a0;
+}
+
+.quarry-key {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #6d5640, #2c1f15 70%);
+  box-shadow: inset 0 0 0 2px #9b7a45, 0 2px 4px rgba(0, 0, 0, 0.5);
+  color: #ffe8b8;
+  font: inherit;
+  font-size: 1.2rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.quarry-key:hover {
+  box-shadow: inset 0 0 0 2px #ffd56a, 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.quarry-key svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.quarry-exit {
+  font-size: 1.7rem;
+  line-height: 1;
+  padding-bottom: 0.15rem;
+}
+
+/* ——— The multiplier ladder ——— */
+
+.quarry-ladder {
+  display: flex;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.quarry-rung {
+  min-width: 3.4rem;
+  padding: 0.18rem 0.6rem;
+  border-radius: 8px;
+  text-align: center;
+  font-size: clamp(1rem, 3cqi, 1.35rem);
+  color: #a48a66;
+  background: linear-gradient(180deg, #2f2218, #1a120c);
+  box-shadow: inset 0 0 0 2px #5a4325;
+  transition: transform 0.25s, color 0.25s, box-shadow 0.25s;
+}
+
+.quarry-rung.is-past {
+  color: #6e5a40;
+}
+
+.quarry-rung.is-on {
+  color: #3a1d00;
+  background: linear-gradient(180deg, #fff0a8, #ffc21f 55%, #d78300);
+  box-shadow: inset 0 0 0 2px #fff6cc, 0 0 16px rgba(255, 190, 40, 0.75);
+  transform: scale(1.12);
+}
+
+.quarry-cabinet.is-free .quarry-rung.is-on {
+  background: linear-gradient(180deg, #ffe2ff, #d08bff 55%, #8b3fe0);
+  color: #22053d;
+  box-shadow: inset 0 0 0 2px #fbe6ff, 0 0 16px rgba(200, 120, 255, 0.8);
+}
+
+.quarry-free-bar {
+  display: flex;
+  justify-content: center;
+  gap: 1.4rem;
+  margin: 0 auto;
+  padding: 0.25rem 1rem;
+  border-radius: 999px;
+  background: rgba(40, 10, 60, 0.75);
+  box-shadow: inset 0 0 0 2px #c48cff;
+  font-size: 0.95rem;
+}
+
+.quarry-free-bar b {
+  font-weight: 400;
+  color: #ffd56a;
+}
+
+/* ——— The frame and the reels ——— */
+
+/*
+ * The frame is as wide as the cabinet allows, and no wider than the height the game is given leaves room for (what's
+ * left once the top, the ladder, the tray and the bar have theirs), so the whole cabinet is in view without scrolling.
+ */
+.quarry-frame {
+  --quarry-rest: 18rem;
+  /* The reels' width over their height. */
+  --quarry-shape: calc(6 / 3.7);
+  position: relative;
+  box-sizing: border-box;
+  width: min(calc(100% - 2 * clamp(0.4rem, 2cqi, 1.2rem)), max(16rem, (var(--game-h, 100dvh) - var(--quarry-rest)) * var(--quarry-shape)));
+  margin: 0 auto;
+  padding: clamp(5px, 1.2cqi, 10px);
+  border-radius: 14px;
+  background:
+    repeating-linear-gradient(35deg, rgba(0, 0, 0, 0.08) 0 3px, transparent 3px 11px),
+    linear-gradient(160deg, #8d7656 0%, #5b4730 45%, #3a2b1b 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 236, 200, 0.35),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.45),
+    0 0 0 2px #1a110a,
+    0 0 0 4px #c79a3e,
+    0 10px 24px rgba(0, 0, 0, 0.55);
+}
+
+.quarry-reels {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(2px, 0.7cqi, 6px);
+  aspect-ratio: 6 / 3.7;
+  border-radius: 8px;
+}
+
+.quarry-cabinet.is-free .quarry-frame {
+  --quarry-rest: 20rem;
+}
+
+@container (max-width: 560px) {
+  .quarry-frame {
+    --quarry-shape: calc(6 / 5.2);
+  }
+
+  .quarry-reels {
+    aspect-ratio: 6 / 5.2;
+  }
+}
+
+.quarry-reel {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #120c08, #24180f 50%, #120c08);
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.8);
+}
+
+.quarry-piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding: clamp(1px, 0.35cqi, 3px);
+  box-sizing: border-box;
+  will-change: transform;
+}
+
+.quarry-stone {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: clamp(3px, 0.9cqi, 7px);
+}
+
+/* Dims the stones that don't win while a win shows (an overlay's opacity, not a filter). */
+.quarry-stone::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 5, 2, 0.55);
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+
+.quarry-reels:has(.is-win) .quarry-piece:not(.is-win) .quarry-stone::after,
+.quarry-reels:has(.is-trigger) .quarry-piece:not(.is-trigger) .quarry-stone::after {
+  opacity: 1;
+}
+
+.quarry-stone > .quarry-icon {
+  position: absolute;
+  inset: 6%;
+  width: 88%;
+  height: 88%;
+  overflow: visible;
+}
+
+.quarry-piece.is-small .quarry-stone > .quarry-icon {
+  inset: 3%;
+  width: 94%;
+  height: 94%;
+}
+
+/* The gems sit on dark slate, the tools on sandstone, the wild and the geode in gold-trimmed settings. */
+.quarry-piece.is-high .quarry-stone {
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.14), transparent 60%),
+    linear-gradient(160deg, #545a63 0%, #33373e 55%, #23262b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -2px 0 rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+.quarry-piece.is-low .quarry-stone {
+  background:
+    repeating-linear-gradient(28deg, rgba(90, 60, 20, 0.07) 0 2px, transparent 2px 9px),
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.35), transparent 60%),
+    linear-gradient(160deg, #e3d4b2 0%, #c2ad85 55%, #a48c63 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 0 rgba(60, 40, 10, 0.35), inset 0 0 0 1px rgba(60, 40, 10, 0.4);
+}
+
+.quarry-piece.is-wild .quarry-stone {
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(150, 210, 255, 0.45), transparent 65%),
+    linear-gradient(160deg, #23406a 0%, #142744 60%, #0b162a 100%);
+  box-shadow: inset 0 0 0 2px #f5c542, inset 0 0 0 4px #6b4a00, inset 0 0 14px rgba(120, 200, 255, 0.5);
+}
+
+.quarry-piece.is-geode .quarry-stone {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(255, 200, 60, 0.4), transparent 65%),
+    linear-gradient(160deg, #4b2e1a 0%, #2e1b0f 60%, #1c1009 100%);
+  box-shadow: inset 0 0 0 2px #f5c542, inset 0 0 0 4px #6b4a00, inset 0 0 14px rgba(255, 190, 60, 0.45);
+}
+
+.quarry-wild-text {
+  font-family: "Lilita One", system-ui, sans-serif;
+  font-size: 17px;
+  letter-spacing: 1px;
+  fill: #4a2600;
+}
+
+/* A winning stone: a gold glow round it and its gem swelling; a stone that gives free spins glows violet. */
+.quarry-piece.is-win .quarry-stone {
+  box-shadow: inset 0 0 0 2px #fff3b0, 0 0 0 2px #ffc21f;
+}
+
+.quarry-piece.is-win .quarry-icon,
+.quarry-piece.is-trigger .quarry-icon {
+  animation: quarry-throb 0.62s ease-in-out infinite alternate;
+}
+
+.quarry-piece.is-win .quarry-stone::before,
+.quarry-piece.is-trigger .quarry-stone::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 220, 110, 0.55), transparent 65%);
+  animation: quarry-glow 0.62s ease-in-out infinite alternate;
+}
+
+.quarry-piece.is-trigger .quarry-stone {
+  box-shadow: inset 0 0 0 2px #f6d9ff, 0 0 0 2px #b45cff;
+}
+
+.quarry-piece.is-trigger .quarry-stone::before {
+  background: radial-gradient(circle at 50% 50%, rgba(210, 140, 255, 0.6), transparent 65%);
+}
+
+@keyframes quarry-throb {
+  from {
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes quarry-glow {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* A step's win over the reels. */
+.quarry-flash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  animation: quarry-flash 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.quarry-flash span {
+  padding: 0.15rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(20, 10, 4, 0.72);
+  box-shadow: 0 0 0 2px #ffc21f;
+  font-size: clamp(1.4rem, 5.4cqi, 2.6rem);
+  color: #ffe07a;
+  text-shadow: 0 2px 0 #7a3c00;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.quarry-flash small {
+  margin-top: 0.3rem;
+  font-size: clamp(1rem, 3.4cqi, 1.5rem);
+  color: #fff;
+  text-shadow: 0 2px 0 #000;
+}
+
+@keyframes quarry-flash {
+  from {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+
+/* A tremor: dust drifting down over the frame while it shakes. */
+.quarry-frame.is-tremor::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100%;
+  border-radius: 14px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 2px at 12% 10%, rgba(230, 210, 170, 0.9), transparent),
+    radial-gradient(circle 3px at 32% 30%, rgba(230, 210, 170, 0.8), transparent),
+    radial-gradient(circle 2px at 55% 8%, rgba(230, 210, 170, 0.9), transparent),
+    radial-gradient(circle 3px at 74% 26%, rgba(230, 210, 170, 0.8), transparent),
+    radial-gradient(circle 2px at 90% 14%, rgba(230, 210, 170, 0.9), transparent),
+    radial-gradient(circle 2px at 22% 52%, rgba(230, 210, 170, 0.7), transparent),
+    radial-gradient(circle 3px at 64% 58%, rgba(230, 210, 170, 0.7), transparent),
+    radial-gradient(circle 2px at 84% 70%, rgba(230, 210, 170, 0.7), transparent);
+  animation: quarry-dust 1.1s linear both;
+}
+
+@keyframes quarry-dust {
+  from {
+    transform: translateY(-30%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+
+/* ——— Under the reels: this step's wins, or what's happening ——— */
+
+.quarry-tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  min-height: 2.3rem;
+  padding: 0 0.8rem;
+  font-size: clamp(0.85rem, 2.4cqi, 1.05rem);
+  text-align: center;
+}
+
+.quarry-tray-win {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem 0.15rem 0.2rem;
+  border-radius: 999px;
+  background: rgba(20, 10, 4, 0.7);
+  box-shadow: inset 0 0 0 1px #8a6a33;
+  animation: quarry-flash-in 0.3s ease-out both;
+}
+
+.quarry-tray-win b {
+  font-weight: 400;
+  color: #ffd56a;
+}
+
+.quarry-tray-icon {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+
+@keyframes quarry-flash-in {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.quarry-say {
+  color: #fff4df;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.85);
+}
+
+.quarry-say.is-win {
+  color: #ffe08a;
+}
+
+.quarry-say.is-big {
+  color: #ffd24d;
+  font-size: 1.15em;
+  text-shadow: 0 0 12px rgba(255, 190, 40, 0.6);
+}
+
+.quarry-say.is-free {
+  color: #e6c2ff;
+  font-size: 1.15em;
+  text-shadow: 0 0 12px rgba(190, 110, 255, 0.7);
+}
+
+/* ——— The bar: glass controls on the temple ledge ——— */
+
+.quarry-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  margin: 0 clamp(0.35rem, 1.6cqi, 0.9rem);
+  padding: 0.15rem 0.15rem 0.35rem;
+  font-family: system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.quarry-cluster {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.quarry-stake-set {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.quarry-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2.45rem;
+  height: 2.45rem;
+  padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  border-radius: 50%;
+  background: rgba(18, 14, 10, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 6px rgba(0, 0, 0, 0.28);
+  color: #fff;
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.quarry-glass:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.quarry-glass:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.quarry-glass.is-on {
+  background: #fff;
+  color: #1a1a1a;
+  border-color: #fff;
+}
+
+.quarry-pill {
+  width: auto;
+  gap: 0.38rem;
+  padding: 0 0.85rem 0 0.62rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.quarry-bar button.quarry-round {
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.12);
+  box-shadow: none;
+}
+
+.quarry-chevron {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.quarry-loop {
+  width: 1.45rem;
+  height: 1.45rem;
+  flex: 0 0 auto;
+}
+
+/* Stake is open type between the arrows: the label, the amount, and a green bar for where the stake sits. */
+.quarry-stake {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 5.6rem;
+  padding: 0 0.15rem;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  line-height: 1;
+  color: #fff;
+}
+
+.quarry-stake small {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  opacity: 1;
+}
+
+.quarry-stake strong {
+  margin-top: 0.22rem;
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+}
+
+.quarry-stake-meter {
+  width: 100%;
+  height: 3px;
+  margin-top: 0.32rem;
+}
+
+.quarry-stake-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #3dff3a;
+}
+
+.quarry-bar button.quarry-auto {
+  width: auto;
+  height: 3.25rem;
+  gap: 0.4rem;
+  padding: 0 1.05rem 0 0.7rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.12);
+  box-shadow: none;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.quarry-bar button.quarry-auto.is-on {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.quarry-auto-slot {
+  position: relative;
+}
+
+.quarry-play {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-left: auto;
+}
+
+/* Turbo: a low glass pill, a gauge, and the word. The player theme forces square corners on buttons, so this opts out. */
+.quarry-bar button.quarry-turbo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  height: 2.55rem;
+  margin: 0;
+  padding: 0 1.05rem 0 0.7rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  border-radius: 999px;
+  background: rgba(28, 24, 20, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.quarry-bar button.quarry-turbo.is-on {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.quarry-gauge {
+  width: 1.45rem;
+  height: 1.45rem;
+  flex: 0 0 auto;
+}
+
+.quarry-money {
+  display: flex;
+  justify-content: center;
+  gap: clamp(0.7rem, 2.4cqi, 1.6rem);
+  margin: 0;
+  min-width: 0;
+}
+
+.quarry-money div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.quarry-money dt {
+  font-size: 0.58rem;
+  letter-spacing: 0.14em;
+  color: rgba(255, 244, 223, 0.92);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.quarry-money dd {
+  margin: 0.08rem 0 0;
+  font-size: clamp(0.78rem, 2.2cqi, 0.95rem);
+  letter-spacing: 0;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.quarry-money dd.is-win {
+  color: #ffd56a;
+}
+
+.quarry-bar button.quarry-spin {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 5.6rem;
+  height: 5.6rem;
+  min-width: 5.6rem;
+  min-height: 5.6rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  color: #000;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+  line-height: 0;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.quarry-spin:hover:not(:disabled) {
+  transform: scale(1.04);
+}
+
+.quarry-spin:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.quarry-spin-arrows {
+  width: 64%;
+  height: 64%;
+}
+
+.quarry-spin.is-spinning .quarry-spin-arrows {
+  animation: quarry-turn 0.9s linear infinite;
+}
+
+@keyframes quarry-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.quarry-auto-menu {
+  position: absolute;
+  bottom: calc(100% + 0.45rem);
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  gap: 0.28rem;
+  padding: 0.28rem;
+  transform: translateX(-50%);
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  border-radius: 999px;
+  background: rgba(18, 14, 10, 0.72);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.quarry-auto-menu button {
+  min-width: 2.4rem;
+  padding: 0.32rem 0.45rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.quarry-auto-menu button:hover {
+  background: #fff;
+  color: #1a1a1a;
+}
+
+@container (max-width: 640px) {
+  .quarry-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 0.45rem;
+  }
+
+  .quarry-money {
+    order: -1;
+    flex: 1 0 100%;
+  }
+
+  .quarry-stake {
+    min-width: 4.6rem;
+  }
+
+  .quarry-bar button.quarry-spin {
+    width: 4.4rem;
+    height: 4.4rem;
+    min-width: 4.4rem;
+    min-height: 4.4rem;
+  }
+
+  .quarry-rung {
+    min-width: 2.8rem;
+  }
+}
+
+/* ——— The screens over the game ——— */
+
+.quarry-celebrate {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 45%, rgba(40, 20, 6, 0.72), rgba(8, 4, 2, 0.9));
+  cursor: pointer;
+  animation: quarry-fade 0.3s ease-out both;
+}
+
+@keyframes quarry-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.quarry-shower span {
+  position: absolute;
+  top: -12%;
+  display: block;
+  animation-name: quarry-shower;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.quarry-shower .quarry-icon {
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes quarry-shower {
+  from {
+    transform: translateY(0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(140cqh) rotate(300deg);
+    opacity: 0.9;
+  }
+}
+
+.quarry-celebrate {
+  container-type: size;
+}
+
+.quarry-plaque {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: min(22rem, 86%);
+  padding: 1.2rem 1.8rem 1rem;
+  border-radius: 20px;
+  text-align: center;
+  background:
+    repeating-linear-gradient(35deg, rgba(0, 0, 0, 0.07) 0 3px, transparent 3px 11px),
+    linear-gradient(160deg, #6e5a40 0%, #3e2f20 55%, #241910 100%);
+  box-shadow: 0 0 0 3px #1a110a, 0 0 0 6px #e0ad44, 0 0 40px rgba(255, 190, 40, 0.45), 0 20px 40px rgba(0, 0, 0, 0.6);
+  animation: quarry-plaque 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+.quarry-celebrate.is-free .quarry-plaque {
+  box-shadow: 0 0 0 3px #1a110a, 0 0 0 6px #c48cff, 0 0 40px rgba(190, 110, 255, 0.55), 0 20px 40px rgba(0, 0, 0, 0.6);
+}
+
+@keyframes quarry-plaque {
+  from {
+    transform: scale(0.3) rotate(-4deg);
+    opacity: 0;
+  }
+}
+
+.quarry-plaque h2 {
+  margin: 0;
+  font-weight: 400;
+  font-size: clamp(1.4rem, 5cqi, 2.2rem);
+  color: #ffd56a;
+  text-shadow: 0 2px 0 #7a3c00;
+}
+
+.quarry-plaque-title {
+  font-size: clamp(2rem, 8cqi, 3.4rem) !important;
+  text-transform: uppercase;
+  animation: quarry-throb 0.7s ease-in-out infinite alternate;
+}
+
+.quarry-plaque-geode {
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-top: -3rem;
+  animation: quarry-throb 0.8s ease-in-out infinite alternate;
+}
+
+.quarry-plaque-geode .quarry-icon {
+  width: 100%;
+  height: 100%;
+}
+
+.quarry-plaque-line {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #f1dfbd;
+}
+
+.quarry-plaque-big {
+  margin: 0.1rem 0;
+  font-size: clamp(3rem, 12cqi, 5rem);
+  line-height: 1;
+  color: #fff2b0;
+  text-shadow: 0 3px 0 #b36a00, 0 6px 0 #4a2600, 0 0 26px rgba(255, 200, 60, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.quarry-plaque-big.is-money {
+  font-size: clamp(2rem, 8cqi, 3.4rem);
+}
+
+.quarry-plaque-note {
+  margin: 0.3rem 0 0;
+  font-size: 0.9rem;
+  color: #e6c2ff;
+}
+
+.quarry-plaque-press {
+  margin: 0.8rem 0 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c9a96c;
+  animation: quarry-glow 0.9s ease-in-out infinite alternate;
+}
+
+/* ——— The rules ——— */
+
+.quarry-paytable {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.6rem 0;
+}
+
+.quarry-paytable-head,
+.quarry-paytable-row {
+  display: grid;
+  grid-template-columns: 3rem repeat(4, 1fr);
+  align-items: center;
+  gap: 0.4rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.quarry-paytable-head small {
+  color: var(--muted, #8a8a8a);
+}
+
+.quarry-paytable-icon {
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  flex: none;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #545a63, #23262b);
+}
+
+.quarry-paytable-icon.is-low {
+  background: linear-gradient(160deg, #e3d4b2, #a48c63);
+}
+
+.quarry-paytable-icon.is-wild {
+  background: linear-gradient(160deg, #23406a, #0b162a);
+  box-shadow: inset 0 0 0 2px #f5c542;
+}
+
+.quarry-paytable-icon.is-geode {
+  background: linear-gradient(160deg, #4b2e1a, #1c1009);
+  box-shadow: inset 0 0 0 2px #f5c542;
+}
+
+.quarry-paytable-icon .quarry-icon {
+  width: 86%;
+  height: 86%;
+}
+
+.quarry-rule-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quarry-piece.is-win .quarry-icon,
+  .quarry-piece.is-trigger .quarry-icon,
+  .quarry-shower span,
+  .quarry-plaque-title,
+  .quarry-plaque-geode,
+  .quarry-spin.is-spinning .quarry-spin-arrows {
+    animation: none;
+  }
+}

@@ -46,13 +46,16 @@ const ART: Partial<Record<EclipseCell, string>> = {
 };
 
 /**
- * Pictures for one side only. On the Moon side Zeus is the top symbol, in place of the crescent moon. On the Sun side
+ * Pictures for one side only. On the Moon side Zeus is the top symbol, in place of the crescent moon, and the Wild is a
+ * lightning bolt on a blue orb in a gold Greek-key ring; on the Sun side, a red horned sun sign on a lava orb in the
+ * same ring (the framed WILD is now only a fallback picture). The eclipse wild, which fills its reel, is the same icon.
+ * On the Sun side
  * the top symbol is a crowned king in flames, in place of the sun; the three-headed wolf takes the Pegasus's place and
  * a golden temple in lava the cloud temple's (the Bonus portal); the card ranks are the same letters in a ring of fire,
  * and the eagle, helmet and chalice are fiery ones of its own.
  */
 const SIDE_ART: Partial<Record<EclipseProfile, Partial<Record<EclipseCell, string>>>> = {
-  MOON: { ORB: "/casino/eclipse/zeus.webp" },
+  MOON: { ORB: "/casino/eclipse/zeus.webp", WILD: "/casino/eclipse/moon-wild.webp", XWILD: "/casino/eclipse/moon-wild.webp" },
   SUN: {
     ACE: "/casino/eclipse/sun-ace.webp",
     KING: "/casino/eclipse/sun-king.webp",
@@ -65,6 +68,8 @@ const SIDE_ART: Partial<Record<EclipseProfile, Partial<Record<EclipseCell, strin
     ORB: "/casino/eclipse/sun-fire-king.webp",
     STAR: "/casino/eclipse/sun-wolves.webp",
     SCATTER: "/casino/eclipse/sun-temple.webp",
+    WILD: "/casino/eclipse/sun-wild.webp",
+    XWILD: "/casino/eclipse/sun-wild.webp",
   },
 };
 
@@ -95,7 +100,9 @@ function fitFor(profile: EclipseProfile, symbol: EclipseCell, across: number): [
   // The Sun side's letters carry their ring of fire round them: given more room, so the letter itself is about as big
   // as on the Moon side, the flames reaching towards the cell's edges.
   if (profile === "SUN" && RANKS[symbol]) return [across - 2, 98];
-  if (BIG.has(symbol)) return [across - 4, across > 100 ? 94 : 96];
+  // The wilds, the eclipse (expanding) wild as well (lightning on the Moon side, the horned sun on the Sun side), are
+  // tall badges, drawn as big as the other big symbols.
+  if (BIG.has(symbol) || symbol === "WILD" || symbol === "XWILD") return [across - 4, across > 100 ? 94 : 96];
   return across > 100 ? [100, 84] : [90, 78];
 }
 

@@ -115,6 +115,8 @@ function release() {
 /** Background music: the track a game asked for, its decoded audio, and what's playing it now. */
 const MUSIC_VOLUME = 0.55;
 let musicUrl: string | null = null;
+/** Where the track loops, in seconds, when it's an exact loop: the encoder pads the file's end, so its length isn't. */
+let musicLoop: number | undefined;
 let musicSource: AudioBufferSourceNode | null = null;
 let musicGain: GainNode | null = null;
 const musicBuffers = new Map<string, Promise<AudioBuffer | null>>();
@@ -166,6 +168,7 @@ async function playMusic() {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
+    if (musicLoop !== undefined && musicLoop < buffer.duration) source.loopEnd = musicLoop;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, ctx.currentTime);
     gain.gain.linearRampToValueAtTime(MUSIC_VOLUME, ctx.currentTime + 1.2);
@@ -266,11 +269,13 @@ export const slotSound = {
 
   /**
    * A game's background music, looped while the game is open. It starts as the game opens, follows the
-   * sound switch, and goes quiet in a background tab.
+   * sound switch, and goes quiet in a background tab. `loopSeconds` is the loop's exact length, for a track
+   * cut to loop seamlessly.
    */
-  startMusic(url: string) {
+  startMusic(url: string, loopSeconds?: number) {
     if (musicUrl !== url) stopMusicNow();
     musicUrl = url;
+    musicLoop = loopSeconds;
     // Straight away: the browser allows it once the Player has used the site (opening the game from the
     // lobby counts). If it doesn't (the game's address opened directly), the audio waits, suspended, and
     // the first tap or key press anywhere on the page wakes it.

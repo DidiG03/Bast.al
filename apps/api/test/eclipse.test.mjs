@@ -111,7 +111,8 @@ test("reels: scatters only on reels 1, 3 and 5 of a paid spin; none on super spi
     const moon = count("MOON");
     assert.equal(strips.SUN[reel].length, strips.MOON[reel].length);
     for (const symbol of Object.keys(sun)) if (symbol !== "SCATTER" && symbol !== "TEN") assert.equal(sun[symbol], moon[symbol], symbol);
-    if (SCATTER_REELS.includes(reel)) assert.ok(sun.SCATTER > moon.SCATTER);
+    // The Moon (Olympus) side's free spins come more often.
+    if (SCATTER_REELS.includes(reel)) assert.ok(moon.SCATTER > sun.SCATTER);
   }
 });
 
@@ -168,7 +169,7 @@ test("super spins: every spin lands one eclipse, Super spin 2's at 250×, and no
   }
 });
 
-test("buying free spins: 10 of them; super free spins are sure of an eclipse on the first, at 100× (Sun) or 250× (Moon) for super 2", () => {
+test("buying free spins: 10 of them; super free spins are sure of an eclipse on the first, at 100× (Moon) or 250× (Sun) for super 2", () => {
   const draw = seeded(9);
   for (const side of PROFILES) {
     for (const mode of ["BUY", "SUPER1", "SUPER2"]) {
@@ -190,7 +191,7 @@ test("a round never pays more than 25,000× the bet, and stops its free spins th
   const draw = seeded(1);
   let capped = 0;
   for (let i = 0; i < 400; i++) {
-    const round = play(draw, "MOON", "SUPER2");
+    const round = play(draw, "SUN", "SUPER2");
     assert.ok(round.win <= MAX_WIN * 100);
     if (round.capped) {
       capped++;
@@ -203,10 +204,19 @@ test("a round never pays more than 25,000× the bet, and stops its free spins th
 });
 
 test("prices by side, and money in cents", () => {
-  assert.deepEqual(COST.SUN, { NORMAL: 1, SPINS1: 10, SPINS2: 300, BUY: 75, SUPER1: 300, SUPER2: 1750 });
-  assert.deepEqual(COST.MOON, { NORMAL: 1, SPINS1: 10, SPINS2: 300, BUY: 150, SUPER1: 300, SUPER2: 3500 });
+  // Olympus (the Moon) and Hades (the Sun), as the rules give them.
+  assert.deepEqual(COST.MOON, { NORMAL: 1, SPINS1: 10, SPINS2: 300, BUY: 75, SUPER1: 300, SUPER2: 1750 });
+  assert.deepEqual(COST.SUN, { NORMAL: 1, SPINS1: 10, SPINS2: 300, BUY: 150, SUPER1: 300, SUPER2: 3500 });
+  assert.deepEqual(SUPER2_MULTIPLIER, { MOON: 100, SUN: 250 });
+  // The paytable's tiers: Zeus / the fire king and the wilds 10:5:1 at the top; Pegasus / the wolves and the eagle half
+  // that; the helmet and the chalice a quarter; the card ranks a twentieth.
+  assert.deepEqual(PAYS.ORB, [500, 2500, 5000]);
+  assert.deepEqual(PAYS.WILD, PAYS.ORB);
+  for (const symbol of ["STAR", "PLANET"]) assert.deepEqual(PAYS[symbol], [250, 1250, 2500], symbol);
+  for (const symbol of ["COMET", "HOURGLASS"]) assert.deepEqual(PAYS[symbol], [125, 625, 1250], symbol);
+  for (const symbol of ["ACE", "KING", "QUEEN", "JACK", "TEN"]) assert.deepEqual(PAYS[symbol], [25, 125, 250], symbol);
   assert.deepEqual([...MODES], ["NORMAL", "SPINS1", "SPINS2", "BUY", "SUPER1", "SUPER2"]);
-  assert.equal(costCents(5000, "MOON", "BUY"), 750000);
+  assert.equal(costCents(5000, "SUN", "BUY"), 750000);
   assert.equal(winCents(5000, 250), 12500);
   assert.equal(winCents(333, 25), 83);
 });

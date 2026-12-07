@@ -52,8 +52,8 @@ function deltaTone(delta: Delta, goodWhenUp: boolean): Tone {
   return delta.current > delta.previous === goodWhenUp ? "good" : "bad";
 }
 
-function DeltaBadge({ delta, goodWhenUp = true }: { delta: Delta; goodWhenUp?: boolean }) {
-  const { t } = getT();
+async function DeltaBadge({ delta, goodWhenUp = true }: { delta: Delta; goodWhenUp?: boolean }) {
+  const { t } = await getT();
   const { current, previous } = delta;
   if (previous === 0 && current === 0) return <span className="kpi-compare">{t("No change {label}", { label: delta.label })}</span>;
   if (previous === 0) return <span className="kpi-compare">{t("Nothing to compare with last week")}</span>;
@@ -203,8 +203,8 @@ export function BarChart({ points, summary }: { points: BarPoint[]; summary?: Re
 export type AttentionItem = { label: string; count: number; href: string };
 
 /** Things waiting on this person, across pages, so nothing gets missed. */
-export function AttentionList({ items }: { items: AttentionItem[] }) {
-  const { t } = getT();
+export async function AttentionList({ items }: { items: AttentionItem[] }) {
+  const { t } = await getT();
   const active = items.filter((item) => item.count > 0);
   if (active.length === 0) {
     return (
@@ -236,8 +236,8 @@ const CATEGORY_ICONS: Record<NotificationItem["category"], IconName> = {
 };
 
 /** The same "Today, 10:45" / "24 October, 10:45" as the bell. */
-function when(iso: string, now: Date) {
-  return noticeWhen(iso, now, getT());
+function when(iso: string, now: Date, i18n: Awaited<ReturnType<typeof getT>>) {
+  return noticeWhen(iso, now, i18n);
 }
 
 /** A Player's top-up request: a link to their Credit form, with what they asked for filled in. */
@@ -246,8 +246,9 @@ function creditLink(item: NotificationItem): string | null {
 }
 
 /** The latest notifications, newest first, as a quiet timeline. */
-export function ActivityFeed({ items, now }: { items: NotificationItem[]; now: Date }) {
-  const { t, ts } = getT();
+export async function ActivityFeed({ items, now }: { items: NotificationItem[]; now: Date }) {
+  const i18n = await getT();
+  const { t, ts } = i18n;
   if (items.length === 0) return <p className="panel-empty">{t("No recent activity yet.")}</p>;
   return (
     <ol className="activity">
@@ -259,7 +260,7 @@ export function ActivityFeed({ items, now }: { items: NotificationItem[]; now: D
           <div>
             <div className="activity-title">
               <strong>{ts(item.title)}</strong>
-              <time dateTime={item.createdAt}>{when(item.createdAt, now)}</time>
+              <time dateTime={item.createdAt}>{when(item.createdAt, now, i18n)}</time>
             </div>
             <p>{ts(item.message)}</p>
             {creditLink(item) ? (

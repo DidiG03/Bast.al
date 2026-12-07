@@ -1,7 +1,10 @@
 {
   "name": "bast-al",
   "private": true,
-  "workspaces": ["apps/web", "apps/api"],
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace apps/web\" \"npm run start:dev --workspace apps/api\"",
     "build": "npm run build --workspaces",
@@ -15,5 +18,8 @@
     "concurrently": "^8.2.2",
     "dotenv-cli": "^7.4.4",
     "prettier": "^3.3.3"
+  },
+  "engines": {
+    "node": ">=20.19"
   }
 }

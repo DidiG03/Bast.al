@@ -2,6 +2,7 @@ import { Controller, Get } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "./prisma.service";
 import { QueueService } from "./queue.service";
+import { apiDocsEnabled } from "./runtime-env";
 
 @ApiTags("system")
 @Controller("health")
@@ -19,7 +20,7 @@ export class RootController {
       name: "Shtatat.al API",
       status: "ok",
       health: "/api/health",
-      docs: process.env.NODE_ENV === "production" ? undefined : "/docs",
+      docs: apiDocsEnabled() ? "/docs" : undefined,
     };
   }
 }

@@ -13,8 +13,8 @@ const POINTS: Array<{ icon: IconName; title: string; text: string }> = [
   { icon: "audit", title: msg("Every change on record"), text: msg("Balance moves and settings changes land in the audit log.") },
 ];
 
-export default function SignInPage() {
-  const { t } = getT();
+export default async function SignInPage() {
+  const { t } = await getT();
   return (
     <main className="role-admin auth-page auth-split">
       <section className="auth-form-side">

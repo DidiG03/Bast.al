@@ -103,4 +103,17 @@ test("show more stays inside the filter, and the summary adds up what's shown", 
   await assert.rejects(() => users.balanceLedgerSummary(as(other), player.id), /outside your hierarchy/);
 });
 
+test("a statement without dates covers the last 90 days, and says when it was cut short", async () => {
+  const now = Date.now();
+  const recent = await users.balanceStatement(as(owner), player.id);
+  assert.equal(recent.truncated, false);
+  assert.ok(Math.abs(new Date(recent.from).getTime() - (now - 90 * 86_400_000)) < 60_000, "starts 90 days back");
+  // The fixture's lines are dated October 2026: inside 90 days only while that's recent.
+  const inWindow = (await prisma.balanceTransaction.count({ where: { status: "APPROVED", OR: [{ toUserId: player.id }, { fromUserId: player.id }], createdAt: { gte: new Date(recent.from) } } }));
+  assert.equal(recent.entries.length, inWindow);
+  const dated = await users.balanceStatement(as(owner), player.id, "2026-10-01", "2026-11-01");
+  assert.equal(dated.entries.length, 6, "asked-for dates are kept as they are");
+  assert.equal(dated.from, "2026-10-01");
+});
+
 test.after(() => prisma.$disconnect());

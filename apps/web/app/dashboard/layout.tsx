@@ -20,7 +20,7 @@ import { CasinoNavBack } from "../../components/casino-nav-back";
 export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const { t } = getT();
+  const { t } = await getT();
   const { getToken, userId } = await auth();
   if (!userId) redirect("/sign-in");
 
@@ -73,7 +73,7 @@ export default async function DashboardLayout({
   }
 
   const isPlayer = me.role === "PLAYER";
-  const initialCollapsed = cookies().get("bastal-sidebar")?.value === "collapsed";
+  const initialCollapsed = (await cookies()).get("bastal-sidebar")?.value === "collapsed";
 
   return (
     <RealtimeProvider>

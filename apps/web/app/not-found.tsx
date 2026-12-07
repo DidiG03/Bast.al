@@ -2,8 +2,8 @@ import Link from "next/link";
 import { getT } from "../lib/i18n/server";
 
 /** A link or typed address that goes nowhere. */
-export default function NotFound() {
-  const { t } = getT();
+export default async function NotFound() {
+  const { t } = await getT();
   return (
     <main className="error-page">
       <div className="error-view">

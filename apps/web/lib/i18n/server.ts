@@ -3,13 +3,13 @@ import { formatDate, LANG_COOKIE, parseLang, translate, translatePlural, transla
 import { translateLeague } from "./league";
 
 /** The reader's language in a server component, from their cookie (Albanian unless they picked English). */
-export function getLang(): Lang {
-  return parseLang(cookies().get(LANG_COOKIE)?.value);
+export async function getLang(): Promise<Lang> {
+  return parseLang((await cookies()).get(LANG_COOKIE)?.value);
 }
 
 /** `t` for server components. */
-export function getT() {
-  const lang = getLang();
+export async function getT() {
+  const lang = await getLang();
   return {
     lang,
     t: (text: string, vars?: Vars) => translate(lang, text, vars),

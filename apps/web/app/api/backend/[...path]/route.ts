@@ -17,37 +17,37 @@ export const maxDuration = 60;
  */
 export async function GET(
   request: NextRequest,
-  context: { params: { path: string[] } },
+  context: { params: Promise<{ path: string[] }> },
 ) {
-  return proxy(request, context.params.path);
+  return proxy(request, (await context.params).path);
 }
 
 export async function POST(
   request: NextRequest,
-  context: { params: { path: string[] } },
+  context: { params: Promise<{ path: string[] }> },
 ) {
-  return proxy(request, context.params.path);
+  return proxy(request, (await context.params).path);
 }
 
 export async function PUT(
   request: NextRequest,
-  context: { params: { path: string[] } },
+  context: { params: Promise<{ path: string[] }> },
 ) {
-  return proxy(request, context.params.path);
+  return proxy(request, (await context.params).path);
 }
 
 export async function PATCH(
   request: NextRequest,
-  context: { params: { path: string[] } },
+  context: { params: Promise<{ path: string[] }> },
 ) {
-  return proxy(request, context.params.path);
+  return proxy(request, (await context.params).path);
 }
 
 export async function DELETE(
   request: NextRequest,
-  context: { params: { path: string[] } },
+  context: { params: Promise<{ path: string[] }> },
 ) {
-  return proxy(request, context.params.path);
+  return proxy(request, (await context.params).path);
 }
 
 async function proxy(request: NextRequest, parts: string[]) {

@@ -69,8 +69,9 @@ function periods(now: Date, view: View = "week") {
 }
 
 /** "vs last week" or "vs last month", for the cards' comparison. */
-function versus(view: View) {
-  const { t } = getT();
+type I18n = Awaited<ReturnType<typeof getT>>;
+
+function versus(view: View, t: I18n["t"]) {
   return view === "month" ? t("vs last month") : t("vs last week");
 }
 
@@ -90,13 +91,12 @@ async function lastSevenDays(token: string): Promise<Day[]> {
   return response?.days ?? [];
 }
 
-function dayLabel(day: Day, index: number, days: Day[]) {
-  const { t, date } = getT();
+function dayLabel(day: Day, index: number, days: Day[], { t, date }: I18n) {
   return index === days.length - 1 ? t("Today") : date(day.from, WEEKDAY);
 }
 
-function PageHeader({ username, subtitle, now, view }: { username: string; subtitle: string; now: Date; view: View }) {
-  const { t, date } = getT();
+async function PageHeader({ username, subtitle, now, view }: { username: string; subtitle: string; now: Date; view: View }) {
+  const { t, date } = await getT();
   const start = view === "month" ? startOfMonth(now) : startOfWeek(now);
   const label = view === "month" ? t("This month") : t("This week");
   return (
@@ -130,8 +130,8 @@ function PageHeader({ username, subtitle, now, view }: { username: string; subti
  * has to know which menu each one is under. A number shows when something
  * is waiting.
  */
-function QuickActions({ actions }: { actions: Array<{ href: string; label: string; icon: IconName; count?: number; primary?: boolean }> }) {
-  const { t } = getT();
+async function QuickActions({ actions }: { actions: Array<{ href: string; label: string; icon: IconName; count?: number; primary?: boolean }> }) {
+  const { t } = await getT();
   return (
     <nav className="quick-actions" aria-label={t("What do you want to do?")}>
       {actions.map((action) => (
@@ -147,8 +147,8 @@ function QuickActions({ actions }: { actions: Array<{ href: string; label: strin
   );
 }
 
-function StatusDot({ status }: { status: UserRow["status"] }) {
-  const { t } = getT();
+async function StatusDot({ status }: { status: UserRow["status"] }) {
+  const { t } = await getT();
   return (
     <span className={`status-tag${status === "SUSPENDED" ? " is-suspended" : ""}`}>
       <span aria-hidden="true" />
@@ -161,7 +161,8 @@ function signedTone(value: number) {
   return value < 0 ? "is-bad" : value > 0 ? "is-good" : "";
 }
 
-export default async function DashboardPage({ searchParams }: { searchParams?: { period?: string } }) {
+export default async function DashboardPage(props: { searchParams: Promise<{ period?: string }> }) {
+  const searchParams = await props.searchParams;
   const { getToken } = await auth();
   const token = await getToken();
   if (!token) redirect("/sign-in");
@@ -189,7 +190,8 @@ async function notificationsFor(token: string) {
 }
 
 async function SuperAdminOverview({ token, me, now, view }: { token: string; me: MeResponse; now: Date; view: View }) {
-  const { t, tn } = getT();
+  const i18n = await getT();
+  const { t, tn } = i18n;
   const { thisWeek, lastWeek } = periods(now, view);
   const [users, pending, notifications, settlementEvents, week, previous, days] = await Promise.all([
     serverApiFetch<UserRow[]>("/users", token),
@@ -207,7 +209,7 @@ async function SuperAdminOverview({ token, me, now, view }: { token: string; me:
   const totals = week?.totals;
   const previousTotals = previous?.totals;
   const chart: BarPoint[] = days.map((day, index) => ({
-    label: dayLabel(day, index, days),
+    label: dayLabel(day, index, days, i18n),
     value: day.staked,
     current: index === days.length - 1,
     detail: t("{amount} staked", { amount: formatMoney(day.staked) }),
@@ -234,7 +236,7 @@ async function SuperAdminOverview({ token, me, now, view }: { token: string; me:
               icon="turnover"
               value={formatMoney(totals?.staked ?? 0)}
               spark={days.map((day) => day.staked)}
-              delta={{ current: totals?.staked ?? 0, previous: previousTotals?.staked ?? 0, label: versus(view) }}
+              delta={{ current: totals?.staked ?? 0, previous: previousTotals?.staked ?? 0, label: versus(view, t) }}
               hint={
                 week?.results
                   ? t("Sports {sports} · Casino {casino}", { sports: formatMoney(week.results.sports.staked), casino: formatMoney(week.results.casino.staked) })
@@ -247,7 +249,7 @@ async function SuperAdminOverview({ token, me, now, view }: { token: string; me:
               value={formatSignedMoney(totals?.net ?? 0)}
               tone={(totals?.net ?? 0) < 0 ? "bad" : undefined}
               spark={days.map((day) => day.net)}
-              delta={{ current: totals?.net ?? 0, previous: previousTotals?.net ?? 0, label: versus(view) }}
+              delta={{ current: totals?.net ?? 0, previous: previousTotals?.net ?? 0, label: versus(view, t) }}
               hint={
                 week?.results
                   ? t("Sports {sports} · Casino {casino}", { sports: formatSignedMoney(week.results.sports.net), casino: formatSignedMoney(week.results.casino.net) })
@@ -259,7 +261,7 @@ async function SuperAdminOverview({ token, me, now, view }: { token: string; me:
               icon="wallet"
               value={formatSignedMoney(totals?.superAdminCut ?? 0)}
               tone={(totals?.superAdminCut ?? 0) < 0 ? "bad" : undefined}
-              delta={{ current: totals?.superAdminCut ?? 0, previous: previousTotals?.superAdminCut ?? 0, label: versus(view) }}
+              delta={{ current: totals?.superAdminCut ?? 0, previous: previousTotals?.superAdminCut ?? 0, label: versus(view, t) }}
               hint={t("Each Owner's rate on their team's profit")}
             />
           </div>
@@ -347,7 +349,8 @@ async function SuperAdminOverview({ token, me, now, view }: { token: string; me:
 }
 
 async function OwnerOverview({ token, me, now, view }: { token: string; me: MeResponse; now: Date; view: View }) {
-  const { t, tn, ts } = getT();
+  const i18n = await getT();
+  const { t, tn, ts } = i18n;
   const { thisWeek, lastWeek } = periods(now, view);
   const [users, pending, notifications, week, previous, days, risk] = await Promise.all([
     serverApiFetch<UserRow[]>("/users", token),
@@ -365,7 +368,7 @@ async function OwnerOverview({ token, me, now, view }: { token: string; me: MeRe
   const totals = week?.totals;
   const previousTotals = previous?.totals;
   const chart: BarPoint[] = days.map((day, index) => ({
-    label: dayLabel(day, index, days),
+    label: dayLabel(day, index, days, i18n),
     value: day.net,
     current: index === days.length - 1,
     detail: t("{amount} profit", { amount: formatSignedMoney(day.net) }),
@@ -395,7 +398,7 @@ async function OwnerOverview({ token, me, now, view }: { token: string; me: MeRe
               value={formatSignedMoney(totals?.net ?? 0)}
               tone={(totals?.net ?? 0) < 0 ? "bad" : undefined}
               spark={days.map((day) => day.net)}
-              delta={{ current: totals?.net ?? 0, previous: previousTotals?.net ?? 0, label: versus(view) }}
+              delta={{ current: totals?.net ?? 0, previous: previousTotals?.net ?? 0, label: versus(view, t) }}
               hint={
                 week?.results
                   ? t("Sports {sports} · Casino {casino}", { sports: formatSignedMoney(week.results.sports.net), casino: formatSignedMoney(week.results.casino.net) })
@@ -414,7 +417,7 @@ async function OwnerOverview({ token, me, now, view }: { token: string; me: MeRe
               icon="money"
               value={formatSignedMoney(totals?.ownerKeeps ?? 0)}
               tone={(totals?.ownerKeeps ?? 0) < 0 ? "bad" : undefined}
-              delta={{ current: totals?.ownerKeeps ?? 0, previous: previousTotals?.ownerKeeps ?? 0, label: versus(view) }}
+              delta={{ current: totals?.ownerKeeps ?? 0, previous: previousTotals?.ownerKeeps ?? 0, label: versus(view, t) }}
               hint={t("After {amount} to your Managers", { amount: formatSignedMoney(totals?.managerCommission ?? 0) })}
             />
           </div>
@@ -545,7 +548,7 @@ async function OwnerOverview({ token, me, now, view }: { token: string; me: MeRe
 }
 
 async function ManagerOverview({ token, me, now, view }: { token: string; me: MeResponse; now: Date; view: View }) {
-  const { t, tn, date } = getT();
+  const { t, tn, date } = await getT();
   const { thisWeek, lastWeek } = periods(now, view);
   const [users, notifications, week, previous, history] = await Promise.all([
     serverApiFetch<UserRow[]>("/users", token),
@@ -592,7 +595,7 @@ async function ManagerOverview({ token, me, now, view }: { token: string; me: Me
               value={formatSignedMoney(week?.totals.commission ?? 0)}
               tone={(week?.totals.commission ?? 0) < 0 ? "bad" : undefined}
               spark={weeks.map((row) => row.commission)}
-              delta={{ current: week?.totals.commission ?? 0, previous: previous?.totals.commission ?? 0, label: versus(view) }}
+              delta={{ current: week?.totals.commission ?? 0, previous: previous?.totals.commission ?? 0, label: versus(view, t) }}
               hint={
                 week?.paidBy
                   ? t("{rate}% of the profit from your Players, paid by {name}", { rate: Number(me.commissionRate), name: week.paidBy })
@@ -604,7 +607,7 @@ async function ManagerOverview({ token, me, now, view }: { token: string; me: Me
               icon="profit"
               value={formatSignedMoney(week?.totals.net ?? 0)}
               tone={(week?.totals.net ?? 0) < 0 ? "bad" : undefined}
-              delta={{ current: week?.totals.net ?? 0, previous: previous?.totals.net ?? 0, label: versus(view) }}
+              delta={{ current: week?.totals.net ?? 0, previous: previous?.totals.net ?? 0, label: versus(view, t) }}
               hint={tn(week?.totals.bets ?? 0, "{amount} staked on {count} bet", "{amount} staked on {count} bets", { amount: formatMoney(week?.totals.staked ?? 0) })}
             />
             <KpiCard
@@ -739,7 +742,7 @@ async function loadHomeEvents(sport: Sport, token: string, count: number): Promi
 }
 
 async function PlayerHome({ me, token }: { me: MeResponse; token: string }) {
-  const { t, tn, ts, tl, date } = getT();
+  const { t, tn, ts, tl, date } = await getT();
   // Live first, then the most important upcoming matches in the next week: picked by the API, for each sport.
   const [bySport, nextRaces, slip, bets] = me.parent
     ? await Promise.all([

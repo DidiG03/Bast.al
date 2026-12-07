@@ -218,7 +218,7 @@ export function useRealtime(handler: Listener) {
 export function RealtimeRefresh() {
   const router = useRouter();
   const pathname = usePathname();
-  const timer = useRef<number>();
+  const timer = useRef<number | undefined>(undefined);
   /** A balance change skipped while in the casino, refreshed on the way out. */
   const owed = useRef(false);
   useEffect(() => () => window.clearTimeout(timer.current), []);

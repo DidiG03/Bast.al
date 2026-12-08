@@ -42,12 +42,21 @@ const SPIN_SPEED = 20;
 const SHOW_WIN_MS = 1300;
 const FLIGHT_MS = 620;
 const BETWEEN_FREE_MS = 450;
+/** Each winning line has the reels to itself for this long, one after another, with its amount on its last symbol. */
+const LINE_MS = 1300;
+/** The spin's total win counts up over the reels in this long. */
+const TALLY_MS = 1400;
+/**
+ * The scatter tease: once two clams are down in a paid spin, each reel still to stop runs this much longer, one at a
+ * time, glowing, while the rest of the reels go dim.
+ */
+const TEASE_MS = 1300;
 /** Turbo: every pause this much shorter. */
 const TURBO = 0.45;
 /** Turbo's spin: the full-speed run and the gaps between the reels' stops this much shorter (the speed never changes). */
 const TURBO_RUN = 0.15;
 const TURBO_STAGGER = 0.3;
-const AUTO_COUNTS = [10, 25, 50, 100] as const;
+const AUTO_COUNTS = [5, 10, 25, 50, 100] as const;
 /** Holding the spin button this long opens autoplay. */
 const HOLD_MS = 550;
 /** A round that pays this many times its bet or more gets a celebration, with the biggest title it reaches. */
@@ -79,8 +88,6 @@ const HIGH: readonly DeepCell[] = ["SWORDFISH", "JELLYFISH", "SEAHORSE", "NAUTIL
 const isCreature = (cell: DeepCell): cell is DeepHigh => HIGH.includes(cell);
 /** Creatures whose cash tag shows on every spin, not only in free spins: the turtle (swordfish), the octopus (jellyfish), the ray (seahorse) and the crab (nautilus). */
 const ALWAYS_TAGGED: readonly DeepCell[] = ["SWORDFISH", "JELLYFISH", "SEAHORSE", "NAUTILUS"];
-/** The ship's things, drawn as the A, K, Q and J letters: a line of them crackles with an electric frame. */
-const LETTERS: readonly DeepCell[] = ["ANCHOR", "HELM", "COMPASS", "BOTTLE"];
 /** Creatures with their own win animation: a clip that takes the symbol's place while its win shows. */
 const WIN_CLIPS: Partial<Record<DeepCell, string>> = {
   JELLYFISH: "/casino/deep/symbols/octopus-win.mp4",
@@ -130,7 +137,7 @@ function pickRun(weights: Array<[DeepCell, number]>, fishValues: number[]): Slot
 }
 
 /** A number counting up to `to`: a big win's amount. */
-function CountUp({ to }: { to: number }) {
+function CountUp({ to, ms = 1600, bare = false }: { to: number; ms?: number; bare?: boolean }) {
   const [shown, setShown] = useState(0);
   useEffect(() => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
@@ -140,18 +147,58 @@ function CountUp({ to }: { to: number }) {
     const start = performance.now();
     let frame = 0;
     const step = (now: number) => {
-      const progress = Math.min(1, (now - start) / 1600);
+      const progress = Math.min(1, (now - start) / ms);
       setShown(Math.round(to * (1 - (1 - progress) ** 3) * 100) / 100);
       if (progress < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [to]);
-  return <>{formatMoney(shown)}</>;
+  }, [to, ms]);
+  return <>{bare ? plain(shown) : formatMoney(shown)}</>;
 }
 
 /** The water behind the cabinet: a short loop, with a still of the same scene until it plays. */
 const BACKGROUND = { video: "/casino/deep/background.mp4", poster: "/casino/deep/background.jpg" };
+/** Lantern Deep's background music, looped while the game is open. */
+const MUSIC = "/casino/deep/music.m4a";
+/** The sounds of the turbo (boost) button switching on and off. */
+const BOOST_SOUNDS = { on: "/casino/deep/booston.m4a", off: "/casino/deep/boostoff.m4a" };
+/**
+ * The opening screen's panel: the anchors, the rope and the START porthole in one picture, with the two mode lights
+ * cut out of it so the chosen one can glow. Positions are in the picture's own pixels (1730 × 576).
+ */
+/** The game's sign in the top left: the name on a wooden board (640 × 327). */
+const SIGN = "/casino/deep/sign.webp";
+const START_PANEL = { src: "/casino/deep/start/panel.webp", width: 1730, height: 576 };
+/**
+ * The modes to choose between on the opening screen, left to right: each has its light on the panel, and may have a
+ * picture shown above START while it's the one chosen.
+ */
+const MODES: ReadonlyArray<{
+  light: string;
+  x: number;
+  y: number;
+  picture?: string;
+  headline?: { src: string; text: string };
+}> = [
+  {
+    light: "/casino/deep/start/light-red.webp",
+    x: 555,
+    y: 89,
+    picture: "/casino/deep/start/mode-red.webp",
+    headline: { src: "/casino/deep/start/headline-red.webp", text: "Reel in cash prizes" },
+  },
+  {
+    light: "/casino/deep/start/light-blue.webp",
+    x: 1124,
+    y: 88,
+    picture: "/casino/deep/start/mode-blue.webp",
+    headline: { src: "/casino/deep/start/headline-blue.webp", text: "Net more free games and better cash prizes!" },
+  },
+];
+const MODE_LIGHT_SIZE = 83;
+/** The shuffle of the reels spinning: it starts with the spin and is cut off when the last reel stops. */
+const SHUFFLE_SOUND = "/casino/deep/shuffle.m4a";
 
 function DeepScreen({ screen, onPress }: { screen: Screen; onPress: () => void }) {
   const { t } = useI18n();
@@ -214,6 +261,56 @@ function DeepScreen({ screen, onPress }: { screen: Screen; onPress: () => void }
   );
 }
 
+/**
+ * The opening screen: the water behind the cabinet, and the START panel at the bottom. The anchors either side step
+ * through the modes (so do the arrow keys), a light picks its mode straight away, and START (or Space) opens the game.
+ */
+function OpeningScreen({ mode, onMode, onStart }: { mode: number; onMode: (mode: number) => void; onStart: () => void }) {
+  const { t } = useI18n();
+  const { width, height } = START_PANEL;
+  const step = (by: number) => onMode((mode + by + MODES.length) % MODES.length);
+  const box = (x: number, y: number, w: number, h: number) => ({
+    left: `${(x / width) * 100}%`,
+    top: `${(y / height) * 100}%`,
+    width: `${(w / width) * 100}%`,
+    height: `${(h / height) * 100}%`,
+  });
+  const { picture, headline } = MODES[mode] ?? {};
+  return (
+    <div className="deep-opening">
+      <div className="deep-mode-picture">
+        {/* eslint-disable-next-line @next/next/no-img-element -- the chosen mode's picture, sized to the room above START */}
+        {picture ? <img key={picture} className="deep-mode-art" src={picture} alt="" draggable={false} /> : null}
+        {headline ? (
+          // eslint-disable-next-line @next/next/no-img-element -- the chosen mode's headline, between its picture and START
+          <img key={headline.src} className="deep-mode-headline" src={headline.src} alt={t(headline.text)} draggable={false} />
+        ) : null}
+      </div>
+      <div className="deep-start-panel" style={{ aspectRatio: `${width} / ${height}` }}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- the panel art, laid out by its own proportions */}
+        <img className="deep-start-art" src={START_PANEL.src} alt="" draggable={false} />
+        {MODES.map((m, i) => (
+          <button
+            key={m.light}
+            type="button"
+            className={`deep-start-light${i === mode ? " is-on" : ""}`}
+            style={box(m.x, m.y, MODE_LIGHT_SIZE, MODE_LIGHT_SIZE)}
+            aria-pressed={i === mode}
+            aria-label={t("Mode {number}", { number: i + 1 })}
+            onClick={() => onMode(i)}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- the light, cut from the panel art */}
+            <img src={m.light} alt="" draggable={false} />
+          </button>
+        ))}
+        <button type="button" className="deep-start-anchor is-left" style={box(85, 205, 440, 360)} data-key="ArrowLeft" aria-label={t("Previous mode")} onClick={() => step(-1)} />
+        <button type="button" className="deep-start-anchor is-right" style={box(1205, 205, 440, 360)} data-key="ArrowRight" aria-label={t("Next mode")} onClick={() => step(1)} />
+        <button type="button" className="deep-start-go" style={box(640, 52, 480, 480)} data-key="Space Enter" aria-label={t("Start")} onClick={onStart} />
+      </div>
+    </div>
+  );
+}
+
 /** The treasure chest, drawn plainly (no filters: it animates in Safari too). */
 function TreasureChest() {
   return (
@@ -264,6 +361,11 @@ export function DeepGame() {
   const [marks, setMarks] = useState<Map<number, string>>(new Map());
   const [flights, setFlights] = useState<Flight[]>([]);
   const [catches, setCatches] = useState<Map<number, string>>(new Map());
+  /** The winning line on show: its amount, on the line's last symbol. */
+  const [plaque, setPlaque] = useState<{ cell: number; text: string } | null>(null);
+  /** The spin's win, counting up in big gold numbers over the reels, then fading out. */
+  const [tally, setTally] = useState<{ id: number; amount: number; out: boolean } | null>(null);
+  const reelsNode = useRef<HTMLDivElement>(null);
   const [message, setMessage] = useState<{ text: string; tone?: "win" | "free" } | null>(null);
   const [free, setFree] = useState<{ left: number; stage: number; clams: number; won: number; played: number } | null>(null);
   const [screen, setScreen] = useState<Screen | null>(null);
@@ -273,6 +375,9 @@ export function DeepGame() {
   const [autoMenu, setAutoMenu] = useState(false);
   const [betMenu, setBetMenu] = useState(false);
   const [turbo, setTurbo] = useState(false);
+  /** The opening screen shows until the Player presses START; the mode is what they chose on it. */
+  const [opening, setOpening] = useState(true);
+  const [mode, setMode] = useState(0);
   const rail = useRef<HTMLDivElement>(null);
   /** Holding the spin button down opens autoplay; the click that ends the hold doesn't spin. */
   const holdTimer = useRef(0);
@@ -293,22 +398,17 @@ export function DeepGame() {
   useEffect(() => {
     alive.current = true;
     reducedMotion.current = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    // The game's music: it starts as the game opens (or on the first tap, if the browser holds it back) and stops when they leave.
+    slotSound.startMusic(MUSIC);
+    slotSound.preload(BOOST_SOUNDS.on);
+    slotSound.preload(BOOST_SOUNDS.off);
+    slotSound.preload(SHUFFLE_SOUND);
     return () => {
       alive.current = false;
+      slotSound.stopMusic();
       pressRef.current?.();
     };
   }, []);
-
-  // The autoplay menu closes on a press anywhere else.
-  useEffect(() => {
-    if (!autoMenu) return;
-    const onDown = (event: PointerEvent) => {
-      if (rail.current?.contains(event.target as Node)) return;
-      setAutoMenu(false);
-    };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, [autoMenu]);
 
   useEffect(() => () => window.clearTimeout(holdTimer.current), []);
 
@@ -320,7 +420,7 @@ export function DeepGame() {
   }, []);
 
   useGameKeys(rules || betMenu);
-  useFitScreen(cabinet, fullScreen !== "off", !!g.state);
+  useFitScreen(cabinet, fullScreen !== "off", !!g.state, opening);
 
   /** Waits (shorter in turbo), unless the Player asked to skip to the end or the page is hidden. */
   const wait = useCallback((ms: number) => (skip.current || document.hidden ? Promise.resolve() : new Promise<void>((resolve) => window.setTimeout(resolve, ms * speed.current))), []);
@@ -375,7 +475,7 @@ export function DeepGame() {
 
   /** Spins the reels from what they show to `target`: each reel runs a strip of symbols and stops, left to right. */
   const spinTo = useCallback(
-    async (target: Slot[][], weights: Array<[DeepCell, number]>, fishValues: number[]) => {
+    async (target: Slot[][], weights: Array<[DeepCell, number]>, fishValues: number[], tease = false) => {
       const before = stripsRef.current.map((reel) => reel.slice(-ROWS));
       if (!moving()) {
         await draw(target);
@@ -388,9 +488,39 @@ export function DeepGame() {
       const fast = speed.current < 1;
       const runMs = SPIN_RUN_MS * (fast ? TURBO_RUN : 1);
       const staggerMs = REEL_STAGGER_MS * (fast ? TURBO_STAGGER : 1);
-      const distances = target.map((_, reel) => Math.round(rampIn + (SPIN_SPEED * (runMs + reel * staggerMs)) / 1000 + rampOut));
+      // The scatter tease: in a paid spin, every reel that stops after the second clam runs on, one at a time.
+      const clamsBefore = target.map((_, reel) => target.slice(0, reel).filter((cells) => cells.some((slot) => slot.cell === "CLAM")).length);
+      const teaseMs = TEASE_MS * (fast ? 0.5 : 1);
+      let teased = 0;
+      const extraMs = target.map((_, reel) => (tease && clamsBefore[reel] >= 2 ? ++teased * teaseMs : teased * teaseMs));
+      const isTease = target.map((_, reel) => tease && clamsBefore[reel] >= 2);
+      const distances = target.map((_, reel) => Math.round(rampIn + (SPIN_SPEED * (runMs + reel * staggerMs + extraMs[reel])) / 1000 + rampOut));
       // Each strip reads top to bottom: where it stops, the run, then what was showing (where it starts).
       const runs = distances.map((distance) => distance - ROWS);
+      const stopShuffle = slotSound.startSample(SHUFFLE_SOUND);
+      // When each reel comes to rest, ms from the start: the same sum its animation makes below.
+      const stopsAt = distances.map((distance) => SPIN_HOLD_MS + SPIN_SPEED_UP_MS + ((distance - rampIn - rampOut) / SPIN_SPEED) * 1000 + SPIN_SLOW_DOWN_MS);
+      const teaseTimers: number[] = [];
+      const reelsEl = reelsNode.current;
+      const endTease = () => {
+        teaseTimers.forEach((timer) => window.clearTimeout(timer));
+        reelsEl?.classList.remove("is-teasing");
+        reelsEl?.querySelectorAll(".deep-reel.is-tease").forEach((node) => node.classList.remove("is-tease"));
+      };
+      if (isTease.some(Boolean) && reelsEl) {
+        // A teased reel glows from the moment the reel before it stops until it stops itself.
+        isTease.forEach((on, reel) => {
+          if (!on) return;
+          const node = reelsEl.children[reel];
+          teaseTimers.push(
+            window.setTimeout(() => {
+              reelsEl.classList.add("is-teasing");
+              node?.classList.add("is-tease");
+            }, stopsAt[reel - 1] ?? 0),
+            window.setTimeout(() => node?.classList.remove("is-tease"), stopsAt[reel]),
+          );
+        });
+      }
       await draw(target.map((reel, r) => [...reel, ...Array.from({ length: runs[r] }, () => pickRun(weights, fishValues)), ...before[r]]));
       const animations = target.map((_, reel) => {
         const node = stripNodes.current[reel];
@@ -430,6 +560,8 @@ export function DeepGame() {
         return animation;
       });
       await Promise.all(animations.map((animation) => animation?.finished.then(() => undefined, () => undefined)));
+      stopShuffle();
+      endTease();
       await draw(target);
     },
     [draw],
@@ -490,7 +622,9 @@ export function DeepGame() {
           }),
         );
       }
-      setMarks(next);
+      // Scatters, glowfish and anglers show all at once; line wins come after, one line at a time.
+      const others = new Map(Array.from(next).filter(([, mark]) => mark !== "win"));
+      if (others.size > 0) setMarks(next);
       const lineWin = spin.lines.reduce((sum, won) => sum + won.win, 0);
       if (spin.collect) await collect(spin, stake, g.state!.game.creatureValues);
       // The treasure is added once its own screen shows it.
@@ -500,11 +634,27 @@ export function DeepGame() {
         g.setBalance(shown.balance);
         slotSound.coins(Math.min(2400, 600 + won * 4));
         setMessage({ text: t("Win {amount}", { amount: formatMoney(won) }), tone: "win" });
+        if (!skip.current) setTally({ id: nextId.current++, amount: won, out: false });
       } else if (anglers > 0) {
         setMessage({ text: t("The angler found no fish this time") });
       }
-      if (won > 0 || spin.scatter || anglers > 0 || spin.clams.length > 0) await wait(lineWin > 0 || spin.collect ? SHOW_WIN_MS : 700);
+      if (others.size > 0) await wait(spin.collect ? SHOW_WIN_MS : 700);
+      // Each winning line in turn: just its symbols lit, framed, with what it paid on its last one.
+      if (spin.lines.length > 0) {
+        const shapes = g.state!.game.lineShapes;
+        for (const line of spin.lines) {
+          if (skip.current || !alive.current) break;
+          const shape = shapes[line.line];
+          const cells = new Map<number, string>();
+          for (let reel = 0; reel < line.count; reel++) cells.set(cellOf(reel, shape[reel]), "win");
+          setMarks(cells);
+          setPlaque({ cell: cellOf(line.count - 1, shape[line.count - 1]), text: plain(moneyOf(line.win, stake)) });
+          await wait(spin.lines.length === 1 ? Math.max(LINE_MS, SHOW_WIN_MS) : LINE_MS);
+        }
+      }
       // Once it's been shown, the dark lifts and the page goes back to normal (the win stays in the bar).
+      setPlaque(null);
+      setTally((current) => (current ? { ...current, out: true } : current));
       setMarks(new Map());
     },
     [collect, g, t, wait],
@@ -512,6 +662,8 @@ export function DeepGame() {
 
   const clearMarks = () => {
     setMarks(new Map());
+    setPlaque(null);
+    setTally(null);
     setCatches(new Map());
     setFlights([]);
   };
@@ -539,7 +691,7 @@ export function DeepGame() {
     g.setBalance(shown.balance);
     try {
       const [first, ...frees] = round.spins;
-      await spinTo(slotsOf(first), RUN_WEIGHTS, state.game.fishValues);
+      await spinTo(slotsOf(first), RUN_WEIGHTS, state.game.fishValues, true);
       await present(first, stake, shown);
       if (frees.length > 0 && first.scatter) {
         slotSound.freeSpinsWon();
@@ -654,7 +806,7 @@ export function DeepGame() {
   const text = message?.text ?? (g.stakeProblem ?? t("Press spin to dive"));
 
   const cabinetNode = (
-    <section ref={cabinet} className={`deep-cabinet ${tagFont.variable}${free ? " is-free" : ""}${fullScreen !== "off" ? " is-full" : ""}${marks.size > 0 ? " is-showing" : ""}`} aria-label={GAME}>
+    <section ref={cabinet} className={`deep-cabinet ${tagFont.variable}${free ? " is-free" : ""}${fullScreen !== "off" ? " is-full" : ""}${marks.size > 0 ? " is-showing" : ""}${opening ? " is-opening" : ""}`} aria-label={GAME}>
       {/* A win darkens everything but the symbols that made it. */}
       <span className="deep-shade" aria-hidden="true" />
       <video
@@ -674,183 +826,202 @@ export function DeepGame() {
           ‹
         </Link>
         <h2 className="deep-logo">
-          <span>Lantern</span> <span>Deep</span>
+          {/* eslint-disable-next-line @next/next/no-img-element -- the game's sign, sized by the header */}
+          <img src={SIGN} alt={GAME} draggable={false} />
         </h2>
         <button type="button" className="deep-icon-button" onClick={() => void toggleFullScreen()} aria-label={fullScreen === "off" ? t("Full screen") : t("Exit full screen")}>
           <FullScreenIcon exit={fullScreen !== "off"} />
         </button>
       </header>
 
-      <div className="deep-stage">
-        <button type="button" className="deep-info" onClick={() => setRules(true)} aria-label={t("Pays and rules")}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- the rules button art, already the size of the control */}
-          <img src="/casino/deep/info.png" alt="" />
-        </button>
-        {free ? (
-          <div className="deep-side is-count">
-            <div className="deep-free-info">
-              <span className="deep-free-label">{t("Free spins left")}</span>
-              <strong>{free.left}</strong>
-              <span className="deep-free-label">{t("Free spins win")}</span>
-              <strong className="is-money">{plain(free.won)}</strong>
-            </div>
-          </div>
-        ) : null}
-
-        <div className="deep-window">
-          <div className="deep-reels">
-            {strips.map((reel, r) => (
-              <div className="deep-reel" key={r}>
-                <div
-                  className="deep-strip"
-                  ref={(node) => {
-                    stripNodes.current[r] = node;
-                  }}
-                  style={{ height: `${(reel.length / ROWS) * 100}%` }}
-                >
-                  {reel.map((slot, i) => {
-                    // Only the last three of a strip are the reel at rest; the cells' marks follow them.
-                    const row = i - (reel.length - ROWS);
-                    const mark = row >= 0 ? marks.get(cellOf(r, row)) : undefined;
-                    const caught = row >= 0 ? catches.get(cellOf(r, row)) : undefined;
-                    // In free spins every creature shows its cash value, dim until the meter lights it; some always show their own.
-                    const creature = isCreature(slot.cell) && (free || ALWAYS_TAGGED.includes(slot.cell)) ? slot.cell : null;
-                    const clip = mark === "win" ? WIN_CLIPS[slot.cell] : undefined;
-                    return (
-                      <div key={i} data-cell={slot.cell} className={`deep-cell${mark ? ` is-${mark}` : ""}${marks.size > 0 && row >= 0 && !mark ? " is-dim" : ""}${clip ? " has-clip" : ""}`}>
-                        {slot.cell === "GLOWFISH" ? (
-                          // The glowfish picture has a sticker printed on it: its cash goes on a tag laid exactly over that sticker.
-                          <div className={`deep-fish${clip ? " has-clip" : ""}`}>
-                            {clip ? <WinClip src={clip} title={t(DEEP_NAMES[slot.cell])} /> : <DeepIcon cell={slot.cell} title={row >= 0 ? t(DEEP_NAMES[slot.cell]) : undefined} />}
-                            <span className="deep-tag is-fish">{slot.value > 0 ? <span className="deep-tag-text">{plain(moneyOf(slot.value, g.stake))}</span> : null}</span>
-                          </div>
-                        ) : clip ? (
-                          <WinClip src={clip} title={t(DEEP_NAMES[slot.cell])} />
-                        ) : (
-                          <DeepIcon cell={slot.cell} title={row >= 0 ? t(DEEP_NAMES[slot.cell]) : undefined} />
-                        )}
-                        {mark === "win" && LETTERS.includes(slot.cell) ? <LetterZap /> : null}
-                        {creature ? (
-                          <span className={`deep-tag is-label${free && !litCreatures.includes(creature) ? " is-locked" : ""}${clip ? " is-clip" : ""}`}>{plain(moneyOf(game.creatureValues[creature], g.stake))}</span>
-                        ) : null}
-                        {caught ? <span className="deep-catch">+{caught}</span> : null}
-                      </div>
-                    );
-                  })}
+      {opening ? (
+        <OpeningScreen
+          mode={mode}
+          onMode={(next) => {
+            slotSound.unlock();
+            slotSound.click();
+            setMode(next);
+          }}
+          onStart={() => {
+            slotSound.unlock();
+            slotSound.click();
+            setOpening(false);
+          }}
+        />
+      ) : (
+        <>
+          <div className="deep-stage">
+            <button type="button" className="deep-info" onClick={() => setRules(true)} aria-label={t("Pays and rules")}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- the rules button art, already the size of the control */}
+              <img src="/casino/deep/info.png" alt="" />
+            </button>
+            {free ? (
+              <div className="deep-side is-count">
+                <div className="deep-free-info">
+                  <span className="deep-free-label">{t("Free spins left")}</span>
+                  <strong>{free.left}</strong>
+                  <span className="deep-free-label">{t("Free spins win")}</span>
+                  <strong className="is-money">{plain(free.won)}</strong>
                 </div>
               </div>
-            ))}
-          </div>
-          {flights.length > 0 ? (
-            <div className="deep-flights" aria-hidden="true">
-              {flights.map((flight) => (
-                <FlyingTag key={flight.id} flight={flight} ms={FLIGHT_MS * speed.current} />
-              ))}
-            </div>
-          ) : null}
-        </div>
+            ) : null}
 
-        {free ? (
-          <div className="deep-side is-meter">
-            <LampMeter clams={free.clams} stage={free.stage} perStage={game.clamsPerStage} stages={game.stages} />
-          </div>
-        ) : null}
-
-        <div className="deep-rail" ref={rail}>
-          <div className="deep-rail-slot">
-            <button
-              type="button"
-              className="deep-round is-bet"
-              onClick={() => {
-                slotSound.unlock();
-                slotSound.click();
-                setAutoMenu(false);
-                setBetMenu((open) => !open);
-              }}
-              disabled={!canChange || allowed.length < 2}
-              aria-expanded={betMenu}
-              aria-label={t("Change the bet")}
-            >
-              <BetIcon />
-            </button>
-          </div>
-
-          <div className="deep-rail-slot">
-            <button
-              type="button"
-              className={`deep-spin${playing ? " is-playing" : ""}${autoLeft > 0 ? " is-auto" : ""}`}
-              data-key="Space"
-              onPointerDown={startHold}
-              onPointerUp={endHold}
-              onPointerLeave={endHold}
-              onPointerCancel={endHold}
-              onContextMenu={(event) => event.preventDefault()}
-              onClick={() => {
-                if (held.current) {
-                  held.current = false;
-                  return;
-                }
-                setAutoMenu(false);
-                setBetMenu(false);
-                // In autoplay a press stops it; the round in play finishes as it is.
-                if (autoLeft > 0) setAutoLeft(0);
-                else spinOrSkip();
-              }}
-              disabled={!playing && !screen && autoLeft === 0 && (Boolean(g.stakeProblem) || Boolean(state.closed))}
-              aria-label={autoLeft > 0 ? t("Stop {count}", { count: autoLeft }) : playing ? t("Skip to the end") : t("Spin")}
-            >
-              <SpinFace playing={playing} auto={autoLeft > 0 ? t("Stop {count}", { count: autoLeft }) : null} />
-            </button>
-            {autoMenu && autoLeft === 0 ? (
-              <div className="deep-rail-menu is-auto" role="dialog" aria-label={t("Autoplay")}>
-                <span className="deep-rail-menu-title">{t("Autoplay")}</span>
-                {AUTO_COUNTS.map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    onClick={() => {
-                      setAutoMenu(false);
-                      setAutoLeft(count);
-                    }}
-                  >
-                    {count}
-                  </button>
+            <div className="deep-window">
+              {/* eslint-disable-next-line @next/next/no-img-element -- the game's sign, standing on the frame's ledge */}
+              <img className="deep-window-sign" src={SIGN} alt="" draggable={false} />
+              <div className="deep-reels" ref={reelsNode}>
+                {strips.map((reel, r) => (
+                  <div className="deep-reel" key={r}>
+                    <div
+                      className="deep-strip"
+                      ref={(node) => {
+                        stripNodes.current[r] = node;
+                      }}
+                      style={{ height: `${(reel.length / ROWS) * 100}%` }}
+                    >
+                      {reel.map((slot, i) => {
+                        // Only the last three of a strip are the reel at rest; the cells' marks follow them.
+                        const row = i - (reel.length - ROWS);
+                        const mark = row >= 0 ? marks.get(cellOf(r, row)) : undefined;
+                        const caught = row >= 0 ? catches.get(cellOf(r, row)) : undefined;
+                        // In free spins every creature shows its cash value, dim until the meter lights it; some always show their own.
+                        const creature = isCreature(slot.cell) && (free || ALWAYS_TAGGED.includes(slot.cell)) ? slot.cell : null;
+                        const clip = mark === "win" ? WIN_CLIPS[slot.cell] : undefined;
+                        return (
+                          <div key={i} data-cell={slot.cell} className={`deep-cell${mark ? ` is-${mark}` : ""}${marks.size > 0 && row >= 0 && !mark ? " is-dim" : ""}${clip ? " has-clip" : ""}`}>
+                            {slot.cell === "GLOWFISH" ? (
+                              // The glowfish picture has a sticker printed on it: its cash goes on a tag laid exactly over that sticker.
+                              <div className={`deep-fish${clip ? " has-clip" : ""}`}>
+                                {clip ? <WinClip src={clip} title={t(DEEP_NAMES[slot.cell])} /> : <DeepIcon cell={slot.cell} title={row >= 0 ? t(DEEP_NAMES[slot.cell]) : undefined} />}
+                                <span className="deep-tag is-fish">{slot.value > 0 ? <span className="deep-tag-text">{plain(moneyOf(slot.value, g.stake))}</span> : null}</span>
+                              </div>
+                            ) : clip ? (
+                              <WinClip src={clip} title={t(DEEP_NAMES[slot.cell])} />
+                            ) : (
+                              <DeepIcon cell={slot.cell} title={row >= 0 ? t(DEEP_NAMES[slot.cell]) : undefined} />
+                            )}
+                            {mark === "win" ? <LetterZap tile={slot.cell !== "GLOWFISH"} /> : null}
+                            {plaque && row >= 0 && plaque.cell === cellOf(r, row) ? <span className="deep-line-win">{plaque.text}</span> : null}
+                            {creature ? (
+                              <span className={`deep-tag is-label${free && !litCreatures.includes(creature) ? " is-locked" : ""}${clip ? " is-clip" : ""}`}>{plain(moneyOf(game.creatureValues[creature], g.stake))}</span>
+                            ) : null}
+                            {caught ? <span className="deep-catch">+{caught}</span> : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 ))}
               </div>
+              {flights.length > 0 ? (
+                <div className="deep-flights" aria-hidden="true">
+                  {flights.map((flight) => (
+                    <FlyingTag key={flight.id} flight={flight} ms={FLIGHT_MS * speed.current} />
+                  ))}
+                </div>
+              ) : null}
+              {tally ? (
+                <div key={tally.id} className={`deep-tally${tally.out ? " is-out" : ""}`} aria-hidden="true" onAnimationEnd={(event) => event.animationName === "deep-tally-out" && setTally(null)}>
+                  <CountUp to={tally.amount} ms={TALLY_MS * speed.current} bare />
+                </div>
+              ) : null}
+            </div>
+
+            {free ? (
+              <div className="deep-side is-meter">
+                <LampMeter clams={free.clams} stage={free.stage} perStage={game.clamsPerStage} stages={game.stages} />
+              </div>
             ) : null}
+
+            <div className="deep-rail" ref={rail}>
+              <div className="deep-rail-slot">
+                <button
+                  type="button"
+                  className="deep-round is-bet"
+                  onClick={() => {
+                    slotSound.unlock();
+                    slotSound.click();
+                    setAutoMenu(false);
+                    setBetMenu((open) => !open);
+                  }}
+                  disabled={!canChange || allowed.length < 2}
+                  aria-expanded={betMenu}
+                  aria-label={t("Change the bet")}
+                >
+                  <BetIcon />
+                </button>
+              </div>
+
+              <div className="deep-rail-slot">
+                <button
+                  type="button"
+                  className={`deep-spin${playing ? " is-playing" : ""}${autoLeft > 0 ? " is-auto" : ""}`}
+                  data-key="Space"
+                  onPointerDown={startHold}
+                  onPointerUp={endHold}
+                  onPointerLeave={endHold}
+                  onPointerCancel={endHold}
+                  onContextMenu={(event) => event.preventDefault()}
+                  onClick={() => {
+                    if (held.current) {
+                      held.current = false;
+                      return;
+                    }
+                    setAutoMenu(false);
+                    setBetMenu(false);
+                    // In autoplay a press stops it; the round in play finishes as it is.
+                    if (autoLeft > 0) setAutoLeft(0);
+                    else spinOrSkip();
+                  }}
+                  disabled={!playing && !screen && autoLeft === 0 && (Boolean(g.stakeProblem) || Boolean(state.closed))}
+                  aria-label={autoLeft > 0 ? t("Stop {count}", { count: autoLeft }) : playing ? t("Skip to the end") : t("Spin")}
+                >
+                  <SpinFace playing={playing} auto={autoLeft > 0 ? t("Stop {count}", { count: autoLeft }) : null} />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className={`deep-round is-turbo${turbo ? " is-on" : ""}`}
+                role="switch"
+                aria-checked={turbo}
+                aria-label={t("Turbo")}
+                disabled={playing}
+                onClick={() => {
+                  slotSound.unlock();
+                  slotSound.sample(turbo ? BOOST_SOUNDS.off : BOOST_SOUNDS.on);
+                  setTurbo(!turbo);
+                }}
+              >
+                <TurboIcon on={turbo} />
+              </button>
+            </div>
           </div>
 
-          <button
-            type="button"
-            className={`deep-round is-turbo${turbo ? " is-on" : ""}`}
-            role="switch"
-            aria-checked={turbo}
-            aria-label={t("Turbo")}
-            disabled={playing}
-            onClick={() => {
-              slotSound.unlock();
-              slotSound.click();
-              setTurbo((on) => !on);
-            }}
-          >
-            <TurboIcon on={turbo} />
-          </button>
-        </div>
-      </div>
-
-      <footer className="deep-bar">
-        <div className="deep-field">
-          <span className="deep-label">{t("Balance")}</span>
-          <b>{plain(g.balance)}</b>
-        </div>
-        <div className={`deep-msg${message?.tone ? ` is-${message.tone}` : ""}`} aria-live="polite">
-          {text}
-        </div>
-        <div className="deep-field">
-          <span className="deep-label">{t("Total bet")}</span>
-          <b>{plain(g.stake)}</b>
-        </div>
-      </footer>
+          <footer className="deep-bar">
+            <div className="deep-field">
+              <span className="deep-label">{t("Balance")}</span>
+              <b>{plain(g.balance)}</b>
+            </div>
+            <div className={`deep-msg${message?.tone ? ` is-${message.tone}` : ""}`} aria-live="polite">
+              {text}
+            </div>
+            <div className="deep-field">
+              <span className="deep-label">{t("Total bet")}</span>
+              <b>{plain(g.stake)}</b>
+            </div>
+          </footer>
+        </>
+      )}
+      {autoMenu && canAuto ? (
+        <AutoplayOptions
+          onStart={(count) => {
+            setAutoMenu(false);
+            setAutoLeft(count);
+          }}
+          onClose={() => setAutoMenu(false)}
+        />
+      ) : null}
       {betMenu && canChange ? <BetOptions bets={allowed} stake={g.stake} onConfirm={pickStake} onClose={() => setBetMenu(false)} /> : null}
       {screen ? <DeepScreen screen={screen} onPress={() => pressRef.current?.()} /> : null}
       <PageShade target={cabinet} on={marks.size > 0 && fullScreen === "off"} />
@@ -890,11 +1061,14 @@ function WinClip({ src, title }: { src: string; title: string }) {
   return <video className="deep-icon deep-clip" src={src} autoPlay muted playsInline preload="auto" aria-label={title} />;
 }
 
-/** A winning letter's effect: its tile lights up, bubbles rise through it, and an electric frame crackles round it. */
-function LetterZap() {
+/**
+ * A winning symbol's effect: its tile lights up, bubbles rise through it, and an electric frame crackles round it. The
+ * glowfish keeps its own golden tile.
+ */
+function LetterZap({ tile = true }: { tile?: boolean }) {
   return (
     <>
-      <span className="deep-zap-tile" aria-hidden="true" />
+      {tile ? <span className="deep-zap-tile" aria-hidden="true" /> : null}
       <span className="deep-zap-bubbles" aria-hidden="true">
         <i />
         <i />
@@ -915,11 +1089,12 @@ function LetterZap() {
 
 /** Fits the cabinet to the window, so the whole game shows without scrolling. The reels shrink to the room left between
  * the top and the bar. Phones (a narrow cabinet, with the rail under the reels) keep their natural height. */
-function useFitScreen(cabinet: RefObject<HTMLElement | null>, full: boolean, ready: boolean) {
+function useFitScreen(cabinet: RefObject<HTMLElement | null>, full: boolean, ready: boolean, opening: boolean) {
   useLayoutEffect(() => {
     const el = cabinet.current;
+    // The opening screen has no stage: the cabinet is still fitted, so it doesn't jump when the game opens.
     const stage = el?.querySelector<HTMLElement>(".deep-stage");
-    if (!el || !stage) return;
+    if (!el) return;
     const fit = () => {
       if (el.clientWidth <= 640) {
         delete el.dataset.fit;
@@ -933,10 +1108,10 @@ function useFitScreen(cabinet: RefObject<HTMLElement | null>, full: boolean, rea
       el.style.height = full ? "" : `${Math.max(420, Math.floor(window.innerHeight - top - 14))}px`;
     };
     const observer = new ResizeObserver(() => {
-      if (el.dataset.fit !== undefined) el.style.setProperty("--deep-stage-h", `${stage.clientHeight}px`);
+      if (stage && el.dataset.fit !== undefined) el.style.setProperty("--deep-stage-h", `${stage.clientHeight}px`);
     });
     fit();
-    observer.observe(stage);
+    if (stage) observer.observe(stage);
     window.addEventListener("resize", fit);
     return () => {
       window.removeEventListener("resize", fit);
@@ -945,7 +1120,7 @@ function useFitScreen(cabinet: RefObject<HTMLElement | null>, full: boolean, rea
       el.style.height = "";
       el.style.removeProperty("--deep-stage-h");
     };
-  }, [cabinet, full, ready]);
+  }, [cabinet, full, ready, opening]);
 }
 
 /** A glowfish's value flying from its fish to an angler, as a tag. */
@@ -1140,6 +1315,68 @@ function PageShade({ target, on }: { target: RefObject<HTMLElement | null>; on: 
       style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
     />,
     document.body,
+  );
+}
+
+/** Holding the spin button opens this window: − and + step through the round counts, Start begins autoplay. */
+function AutoplayOptions({ onStart, onClose }: { onStart: (count: number) => void; onClose: () => void }) {
+  const { t } = useI18n();
+  const [index, setIndex] = useState(0);
+  const count = AUTO_COUNTS[index];
+  const step = (by: number) => {
+    const next = index + by;
+    if (next < 0 || next >= AUTO_COUNTS.length) return;
+    slotSound.unlock();
+    slotSound.click();
+    setIndex(next);
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="deep-bet-backdrop" onClick={onClose}>
+      <div className="deep-bet" role="dialog" aria-modal="true" aria-labelledby="deep-auto-title" onClick={(event) => event.stopPropagation()}>
+        <header className="deep-bet-head">
+          <h3 id="deep-auto-title">{t("Autoplay options")}</h3>
+          <button type="button" className="deep-bet-close" onClick={onClose} aria-label={t("Close")}>
+            X
+          </button>
+        </header>
+        <div className="deep-bet-body">
+          <span className="deep-bet-label">{t("Number of rounds")}</span>
+          <div className="deep-bet-row">
+            <button type="button" className="deep-bet-step" onClick={() => step(-1)} disabled={index <= 0} aria-label={t("Fewer rounds")}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 12h16" />
+              </svg>
+            </button>
+            <output className="deep-bet-value" aria-live="polite">
+              {count}
+            </output>
+            <button type="button" className="deep-bet-step" onClick={() => step(1)} disabled={index >= AUTO_COUNTS.length - 1} aria-label={t("More rounds")}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 12h16M12 4v16" />
+              </svg>
+            </button>
+          </div>
+          <button
+            type="button"
+            className="deep-bet-confirm"
+            onClick={() => {
+              slotSound.unlock();
+              slotSound.click();
+              onStart(count);
+            }}
+          >
+            {t("Start")}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

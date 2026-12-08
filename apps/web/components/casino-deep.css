@@ -65,20 +65,43 @@
 }
 
 .deep-logo {
+  justify-self: start;
   margin: 0;
-  text-align: center;
-  font-size: clamp(1.6rem, 5cqw, 2.8rem);
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: #fff7c2;
-  text-shadow: 0 2px 0 #7a4a08, 0 4px 0 #3a2002, 0 0 18px rgba(255, 229, 92, 0.55);
+  line-height: 0;
 }
 
-.deep-logo span:last-child {
-  color: #7dffe0;
-  text-shadow: 0 2px 0 #0b5a6a, 0 4px 0 #04252e, 0 0 18px rgba(125, 255, 224, 0.55);
+/* The sign keeps its own proportions; it grows with the cabinet but never crowds the game. */
+.deep-logo img {
+  display: block;
+  width: auto;
+  height: clamp(3.4rem, 8.5cqw, 6.4rem);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* On the opening screen the sign is the star: bigger and a little lower, drawn over the water so the mode
+   picture below keeps its room. */
+.deep-cabinet.is-opening .deep-logo img {
+  transform: translateY(clamp(0.5rem, 2.2cqw, 1.8rem)) scale(1.4);
+  transform-origin: 0 0;
+}
+
+/* On a phone there's water to spare: the sign gets its own row under the buttons, centred and much bigger. */
+@container (max-width: 640px) {
+  .deep-cabinet.is-opening .deep-logo {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+  }
+
+  .deep-cabinet.is-opening .deep-logo img {
+    height: 42cqw;
+    transform: none;
+  }
+
+  .deep-cabinet.is-opening .deep-top > .deep-icon-button {
+    grid-column: 3;
+  }
 }
 
 .deep-exit,
@@ -87,6 +110,8 @@
   place-items: center;
   width: 2.4rem;
   height: 2.4rem;
+  /* No padding: the site's button padding would push the icon off-centre in this small circle. */
+  padding: 0;
   border: 2px solid rgba(255, 229, 140, 0.55);
   border-radius: 50%;
   background: rgba(2, 16, 36, 0.65);
@@ -202,6 +227,36 @@
   z-index: 4;
   background: url("/casino/deep/reel-frame.png") 0 0 / 100% 100% no-repeat;
   pointer-events: none;
+}
+
+/* In the game the sign stands on the gold ledge over the middle reel (x 390–645, top edge at 0 of the 1024 × 567 frame). */
+.deep-window-sign {
+  position: absolute;
+  z-index: 6;
+  left: 50.54%;
+  /* The board's bottom edge (69% of the picture's width, its middle at 48.9%) spans the ledge end to end. */
+  bottom: 97.6%;
+  width: 36%;
+  height: auto;
+  transform: translateX(-48.9%);
+  pointer-events: none;
+  user-select: none;
+}
+
+@container (max-width: 640px) {
+  .deep-window-sign {
+    width: 36%;
+  }
+}
+
+/* …so the header keeps the sign only on the opening screen, holding its room so the reels don't move up under it. */
+.deep-cabinet:not(.is-opening) .deep-logo {
+  visibility: hidden;
+}
+
+/* The sign over the reels is taller than the header's: the header holds that much room so its top isn't cut off. */
+.deep-cabinet:not(.is-opening) .deep-logo img {
+  height: clamp(3.4rem, 11.5cqw, 9.6rem);
 }
 
 .deep-reels {
@@ -420,12 +475,12 @@ img.deep-icon {
 }
 
 .deep-cabinet.is-showing .deep-window::after {
-  opacity: 1;
+  opacity: 0.5;
 }
 
-/* The symbols that didn't win are darkened, not faded: the same dark as everything else. */
+/* The symbols that didn't win are darkened, not faded: still easy to make out, so the winning ones stand out. */
 .deep-cell.is-dim {
-  filter: brightness(0.18);
+  filter: brightness(0.45);
 }
 
 .deep-cell.is-win .deep-icon,
@@ -522,12 +577,18 @@ img.deep-icon {
   border-radius: 0;
   color: #6e7276;
   font-family: var(--deep-tag-font), "Lilita One", system-ui, sans-serif;
-  font-size: clamp(0.65rem, 2.05cqw, 1.15rem);
+  /* A share of its cell's height, so it shrinks with the reels on a smaller screen (never below readable). */
+  font-size: max(0.5rem, 13.4cqh);
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0;
   text-align: center;
   box-shadow: none;
+}
+
+/* A cell with a creature's tag is a size container, so the tag can be sized against it. */
+.deep-cell:has(> .deep-tag.is-label) {
+  container-type: size;
 }
 
 .deep-tag.is-label.is-locked {
@@ -891,46 +952,6 @@ img.deep-icon {
   filter: grayscale(1);
 }
 
-/* A menu opens to the left of its button. */
-.deep-rail-menu {
-  position: absolute;
-  right: calc(100% + 0.6rem);
-  top: 50%;
-  z-index: 6;
-  display: grid;
-  gap: 0.35rem;
-  padding: 0.5rem;
-  border-radius: 12px;
-  background: rgba(2, 12, 28, 0.96);
-  box-shadow: 0 0 0 1px rgba(180, 138, 60, 0.6), 0 10px 24px rgba(0, 0, 0, 0.5);
-  transform: translateY(-50%);
-}
-
-.deep-rail-menu-title {
-  font-size: 0.75rem;
-  color: #ffb84d;
-  text-align: center;
-  text-transform: uppercase;
-}
-
-.deep-rail-menu button {
-  min-width: 4.2rem;
-  padding: 0.35rem 0.6rem;
-  border: 2px solid rgba(255, 229, 140, 0.5);
-  border-radius: 10px;
-  background: rgba(10, 40, 70, 0.9);
-  color: #fff3c4;
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.deep-rail-menu button.is-on {
-  border-color: #7dffe0;
-  background: linear-gradient(180deg, #1fb39a, #0b5a6a);
-  color: #eafffa;
-}
-
 /* ——— Bet options: a window over the game, black title bar, the total bet between − and +, an orange Confirm ——— */
 
 .deep-bet-backdrop {
@@ -965,7 +986,8 @@ img.deep-icon {
 
 .deep-bet-head h3 {
   margin: 0;
-  font-size: clamp(1.3rem, 4cqw, 1.9rem);
+  text-align: center;
+  font-size: clamp(1.15rem, 4cqw, 1.9rem);
   font-weight: 700;
   letter-spacing: 0.01em;
   text-transform: uppercase;
@@ -988,6 +1010,17 @@ img.deep-icon {
 
 .deep-bet-close:hover {
   color: #8a8a8a;
+}
+
+/* On a phone the title keeps to one line: less room is held for the X. */
+@container (max-width: 640px) {
+  .deep-bet-head {
+    padding: 0.75rem 2.4rem;
+  }
+
+  .deep-bet-close {
+    right: 0.6rem;
+  }
 }
 
 .deep-bet-body {
@@ -1177,10 +1210,24 @@ img.deep-icon {
 /* ——— Narrow screens: the side panels go above and below the reels, the bar stacks ——— */
 
 @container (max-width: 640px) {
+  /* The rules button floats above the reels here, so they can take the whole width. */
   .deep-stage {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "reels" "rail";
-    padding: 0 0.6rem 0 3.6rem;
+    padding: 0 0.5rem;
+  }
+
+  /* In free spins the counter sits top left, beside the rules button: it starts clear of it. */
+  .deep-cabinet.is-free .deep-side.is-count {
+    margin-left: 3.2rem;
+  }
+
+  /* The bar's message may take two lines rather than be cut off. */
+  .deep-msg {
+    font-size: 0.78rem;
+    line-height: 1.1;
+    white-space: normal;
+    text-overflow: clip;
   }
 
   .deep-cabinet.is-free .deep-stage {
@@ -1239,14 +1286,6 @@ img.deep-icon {
   .deep-round {
     width: clamp(4.4rem, 16cqw, 6.5rem);
     height: clamp(4.4rem, 16cqw, 6.5rem);
-  }
-
-  .deep-rail-menu {
-    right: auto;
-    left: 50%;
-    top: auto;
-    bottom: calc(100% + 0.5rem);
-    transform: translateX(-50%);
   }
 }
 
@@ -1597,4 +1636,323 @@ img.deep-icon {
   width: 2rem;
   height: 2rem;
   flex: none;
+}
+
+/* ——— Winning lines, the win tally and the scatter tease ——— */
+
+/* What a winning line paid, on a dark red plaque with a gold rim, at the foot of its last symbol. */
+.deep-line-win {
+  position: absolute;
+  left: 50%;
+  bottom: 14%;
+  z-index: 4;
+  transform: translateX(-50%);
+  padding: 0.12em 0.55em;
+  border: 2px solid #e8b44a;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #8a2414, #5a1208);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 220, 150, 0.35);
+  color: #fff;
+  font-family: var(--deep-tag-font), "Lilita One", system-ui, sans-serif;
+  /* A share of its cell's height (a winning cell is a size container), so it shrinks with the reels. */
+  font-size: max(0.55rem, 13cqh);
+  line-height: 1.15;
+  white-space: nowrap;
+  animation: deep-line-win 0.3s ease-out both;
+}
+
+@keyframes deep-line-win {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+/* The spin's win, counting up in big gold numbers across the middle of the reels, then fading away. */
+.deep-tally {
+  position: absolute;
+  inset: var(--reel-top) var(--reel-right) var(--reel-bottom) var(--reel-left);
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: #ffe27a;
+  font-family: "Lilita One", system-ui, sans-serif;
+  font-size: clamp(2.2rem, 11cqw, 7rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.035em #5a3104;
+  paint-order: stroke fill;
+  /* A stack of dark copies underneath gives the numbers their depth (shadows only: no filters, for Safari). */
+  text-shadow:
+    0 0.02em 0 #e0a42a,
+    0 0.04em 0 #b8741a,
+    0 0.06em 0 #8a4f0c,
+    0 0.08em 0 #5a3104,
+    0 0.12em 0.18em rgba(0, 0, 0, 0.55);
+  animation: deep-tally-in 0.35s ease-out both;
+}
+
+.deep-tally.is-out {
+  animation: deep-tally-out 0.6s ease-in both;
+}
+
+@keyframes deep-tally-in {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes deep-tally-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
+/* The scatter tease: the reel still to stop glows bright, with bubbles streaming up it... */
+.deep-reel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 30% 50%, rgba(255, 255, 255, 0.7) 0 0.18em, rgba(255, 255, 255, 0) 0.26em) 0 0 / 100% 3em,
+    radial-gradient(circle at 68% 30%, rgba(255, 255, 255, 0.6) 0 0.24em, rgba(255, 255, 255, 0) 0.34em) 0 0 / 100% 4.5em,
+    radial-gradient(circle at 48% 70%, rgba(255, 255, 255, 0.55) 0 0.12em, rgba(255, 255, 255, 0) 0.2em) 0 0 / 100% 2.2em,
+    linear-gradient(90deg, rgba(150, 240, 255, 0.55), rgba(200, 250, 255, 0.25) 50%, rgba(150, 240, 255, 0.55));
+  box-shadow:
+    inset 0 0 1.4em rgba(190, 250, 255, 0.95),
+    0 0 1.2em rgba(120, 230, 255, 0.85);
+  transition: opacity 0.25s;
+}
+
+.deep-reel.is-tease {
+  z-index: 2;
+}
+
+.deep-reel.is-tease::after {
+  opacity: 1;
+  animation: deep-tease-bubbles 0.9s linear infinite;
+}
+
+@keyframes deep-tease-bubbles {
+  from {
+    background-position: 0 0, 0 0, 0 0, 0 0;
+  }
+  to {
+    background-position: 0 -3em, 0 -4.5em, 0 -2.2em, 0 0;
+  }
+}
+
+/* ...while the other reels go dim, all but the clams already down. */
+.deep-reels.is-teasing .deep-reel:not(.is-tease) .deep-cell:not([data-cell="CLAM"]) {
+  filter: brightness(0.45);
+}
+
+.deep-reels .deep-cell {
+  transition: opacity 0.25s, filter 0.25s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deep-tally,
+  .deep-tally.is-out,
+  .deep-line-win {
+    animation-duration: 0.01s;
+  }
+
+  .deep-reel.is-tease::after {
+    animation: none;
+  }
+}
+
+/* ——— The opening screen: the water, and the START panel at the bottom ——— */
+
+.deep-opening {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  display: grid;
+  /* The chosen mode's picture takes the room above, START sits at the bottom. */
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: end;
+  justify-items: center;
+  row-gap: clamp(0.2rem, 1cqw, 0.8rem);
+  min-height: clamp(18rem, 48cqw, 34rem);
+  padding: 1rem 1rem clamp(0.3rem, 1.2cqw, 0.9rem);
+}
+
+.deep-start-panel {
+  position: relative;
+  width: min(78%, 36rem);
+}
+
+/* On a phone the panel takes nearly the whole width, so its anchors and lights are easy to tap. */
+@container (max-width: 640px) {
+  .deep-start-panel {
+    width: 96%;
+  }
+}
+
+/* Fitted to the window, the opening screen takes the height left like the stage does. */
+.deep-cabinet[data-fit] .deep-opening {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.deep-start-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.deep-start-panel button {
+  position: absolute;
+  /* Sized by the art, not by the site's minimum tap size. */
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A mode's light: dim until it's the one chosen, then lit with a glow of its own colour. */
+.deep-start-light {
+  border-radius: 50%;
+  transition: transform 0.2s ease-out;
+}
+
+.deep-start-light img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  filter: brightness(0.5) saturate(0.55);
+  transition: filter 0.25s, box-shadow 0.25s;
+}
+
+.deep-start-light.is-on img {
+  filter: none;
+}
+
+.deep-start-light.is-on:first-of-type img {
+  box-shadow: 0 0 0.9em 0.25em rgba(255, 70, 40, 0.75);
+}
+
+.deep-start-light.is-on:nth-of-type(2) img {
+  box-shadow: 0 0 0.9em 0.25em rgba(90, 210, 255, 0.85);
+}
+
+.deep-start-light:hover {
+  transform: scale(1.08);
+}
+
+/* The anchors and START: the picture shows them, the buttons only catch the press (and show a soft light on hover). */
+.deep-start-anchor,
+.deep-start-go {
+  border-radius: 50%;
+  transition: transform 0.12s ease-out, background-color 0.2s;
+}
+
+.deep-start-anchor:hover,
+.deep-start-anchor:focus-visible {
+  background: radial-gradient(closest-side, rgba(255, 236, 170, 0.28), rgba(255, 236, 170, 0));
+}
+
+.deep-start-anchor:active {
+  transform: scale(0.94);
+}
+
+.deep-start-go:hover,
+.deep-start-go:focus-visible {
+  background: radial-gradient(closest-side, rgba(255, 220, 150, 0) 72%, rgba(255, 220, 150, 0.35) 88%, rgba(255, 220, 150, 0) 100%);
+}
+
+.deep-start-go:active {
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.18) 80%, rgba(0, 0, 0, 0) 100%);
+}
+
+.deep-start-panel button:focus-visible {
+  outline: none;
+}
+
+/* The chosen mode's picture, above START: as big as the room allows, never wider than the panel's art. */
+.deep-mode-picture {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: clamp(0.2rem, 1cqw, 0.7rem);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* The mode's headline sits between its picture and START and keeps its size; the picture gives way when room is short. */
+.deep-mode-picture img {
+  display: block;
+  min-height: 0;
+  object-fit: contain;
+  object-position: 50% 100%;
+  pointer-events: none;
+  user-select: none;
+  animation: deep-mode-picture 0.35s ease-out both;
+}
+
+.deep-mode-headline {
+  flex: 0 0 auto;
+  width: min(72%, 34rem);
+  height: auto;
+}
+
+.deep-mode-art {
+  flex: 0 1 auto;
+  width: min(82%, 38rem);
+}
+
+@keyframes deep-mode-picture {
+  from {
+    opacity: 0;
+    transform: translateY(0.6rem) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@container (max-width: 640px) {
+  .deep-mode-picture .deep-mode-art {
+    width: 100%;
+  }
+
+  .deep-mode-picture .deep-mode-headline {
+    width: 94%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deep-mode-picture img {
+    animation: none;
+  }
 }

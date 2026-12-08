@@ -4,6 +4,7 @@ import { formatAll } from "../money";
 import * as Baccarat from "./baccarat";
 import * as Candy from "./candy";
 import * as Crash from "./crash";
+import * as Deep from "./deep";
 import * as Eclipse from "./eclipse";
 import * as Hilo from "./hilo";
 import * as Quarry from "./quarry";
@@ -219,6 +220,56 @@ export class HouseGamesService {
     });
     const played = round as unknown as Quarry.Round;
     return { id: result.id, balance: result.balance, bet, cost: result.stake, win: Quarry.winCents(Math.round(bet * 100), played.win) / 100, round: Quarry.record(played) };
+  }
+
+  // ——— Lantern Deep ———
+
+  async deepState(actor: Actor) {
+    const basics = await this.house.basics(actor, "deep", Deep.BETS);
+    return {
+      ...basics,
+      // The history only needs each round's headline, not its grids.
+      recent: basics.recent.map((row) => {
+        const round = row.round as { win?: number; capped?: boolean; freeSpins?: number; jackpot?: Deep.JackpotName | null } | null;
+        return {
+          ...row,
+          round: round ? { game: "deep" as const, win: round.win ?? 0, capped: round.capped ?? false, freeSpins: round.freeSpins ?? 0, jackpot: round.jackpot ?? null } : null,
+        };
+      }),
+      game: {
+        name: Deep.GAME_NAME,
+        bets: Deep.BETS,
+        reels: Deep.REELS,
+        rows: Deep.ROWS,
+        lines: Deep.LINES,
+        lineShapes: Deep.LINE_SHAPES,
+        high: Deep.HIGH,
+        low: Deep.LOW,
+        /** Line wins for 2, 3, 4 and 5 in a row, in times the bet (a line bet is a tenth of it). */
+        linePays: Object.fromEntries(Object.entries(Deep.LINE_PAYS).map(([symbol, pays]) => [symbol, pays.map((pay) => (pay * Deep.LINE_BET) / Deep.UNIT)])),
+        /** Free spins for 3, 4 and 5 clams. */
+        scatterSpins: Deep.SCATTER_SPINS,
+        fishValues: Deep.FISH_VALUES.map(([times]) => times),
+        /** Each creature's cash value in times the bet, once the meter has lit it. */
+        creatureValues: Deep.CREATURE_VALUES,
+        clamsPerStage: Deep.CLAMS_PER_STAGE,
+        stages: Deep.STAGES,
+        jackpots: Deep.JACKPOTS.map(({ name, times }) => ({ name, times })),
+        maxWin: Deep.MAX_WIN,
+        payoutRate: Deep.PAYOUT_RATE,
+      },
+    };
+  }
+
+  /** A paid spin with every free spin it gives, settled at once; the page plays it back from what this returns. */
+  async deepSpin(actor: Actor, bet: number) {
+    let round: Deep.Round | null = null;
+    const result = await this.house.instant(actor, "deep", bet, Deep.BETS, (betCents, draw) => {
+      round = Deep.play(draw);
+      return { payoutCents: Deep.winCents(betCents, round.win), record: { ...Deep.record(round), bet } };
+    });
+    const played = round as unknown as Deep.Round;
+    return { id: result.id, balance: result.balance, bet, cost: result.stake, win: Deep.winCents(Math.round(bet * 100), played.win) / 100, round: Deep.record(played) };
   }
 
   // ——— Twin Eclipse ———

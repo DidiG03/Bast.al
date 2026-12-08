@@ -175,6 +175,20 @@ export class HouseGamesController {
     return this.games.quarrySpin(actor, body.bet);
   }
 
+  @Get("deep")
+  @Roles(Role.PLAYER)
+  deepState(@CurrentActor() actor: Actor) {
+    return this.games.deepState(actor);
+  }
+
+  @Post("deep/spin")
+  @Roles(Role.PLAYER)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @Idempotent()
+  deepSpin(@CurrentActor() actor: Actor, @Body() body: StakeDto) {
+    return this.games.deepSpin(actor, body.bet);
+  }
+
   @Get("baccarat")
   @Roles(Role.PLAYER)
   baccaratState(@CurrentActor() actor: Actor) {

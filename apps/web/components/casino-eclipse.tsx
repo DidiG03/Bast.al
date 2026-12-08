@@ -414,12 +414,15 @@ export function EclipseGame() {
   }
 
   /** Plays one spin of a round on the reels: lands it, fills the eclipses, shows the wins. Returns what it won, in money. */
-  async function playSpin(spin: EclipseSpinPlay, stake: number, landing: Promise<void> | null, round: string, hold = 0) {
+  async function playSpin(spin: EclipseSpinPlay, stake: number, landing: Promise<void> | null, round: string, hold = 0, bonus = false) {
     // The reels drop a result handed to them before they've got going: a free spin, started here, spins a moment first.
     if (hold > 0) await new Promise((resolve) => setTimeout(resolve, instant ? 60 : Math.max(180, hold * pace.current)));
-    reels.current?.land(spin.landed);
+    // In free spins the Wilds show as the side's eclipse wild picture (the sun sign, the lightning), not the framed WILD
+    // of normal play. Only the picture: the wins are the server's.
+    const shown = bonus ? spin.landed.map((column) => column.map((cell) => (cell === "WILD" ? "XWILD" : cell))) : spin.landed;
+    reels.current?.land(shown);
     await landing;
-    setGrid(spin.landed);
+    setGrid(shown);
     await expand(spin, round);
     // No win jingle or counting coins: the game's music plays on.
     const won = moneyOf(spin.win, stake);
@@ -524,7 +527,7 @@ export function EclipseGame() {
           setShowing(null);
           reels.current?.clear();
           const spinLanding = reels.current?.start() ?? null;
-          const won = await playSpin(spins[index], stake, spinLanding, `${result.id}:${index}`, 450);
+          const won = await playSpin(spins[index], stake, spinLanding, `${result.id}:${index}`, 450, true);
           freeWin = Math.round((freeWin + won) * 100) / 100;
           setFree({ at: index + 1, of: count, win: freeWin });
           await wait(won > 0 ? 400 : 250);
@@ -829,6 +832,8 @@ export function EclipseGame() {
                               spinNoise={false}
                               sweep={false}
                               winZoom={1.25}
+                              winFlare={side === "MOON" ? MOON_FLARE : undefined}
+                              loopWins
                               pace={pace}
                               turbo={turbo}
                               gap={REEL_GAP}
@@ -1376,6 +1381,8 @@ const fitConfirm = (text: string, fits: number) => ({ "--fit": Math.min(1, fits 
  * looping (`loop`); `poster` is his still, for reduced motion.
  */
 const WILD_100_TIMES = 100;
+/** The Moon side's letters, which flare as they win (the user's recording of a K): a red glow, then bright gold. */
+const MOON_FLARE = ["ACE", "KING", "QUEEN", "JACK", "TEN"] as const;
 /** A reel an eclipse fills, as shown: `leaving` once the next spin has started and it's going down with its reel. */
 type ShownFill = EclipseFill & { key: string; leaving?: boolean };
 

@@ -30,7 +30,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 
   return (
     <html lang={lang} data-theme={initialTheme ?? undefined}>
-      <body>
+      {/* Browser extensions (Grammarly) add their own attributes to <body> before React loads; they aren't a mismatch to report. */}
+      <body suppressHydrationWarning>
         <Providers initialTheme={initialTheme} lang={lang}>
           {children}
         </Providers>

@@ -897,7 +897,7 @@ export type CasinoFreeSpins = { remaining: number; bet: number };
 /** Every Casino game, by the key its switches use (the API's CASINO_GAMES). */
 export type CasinoGame = "slot" | "book" | "roulette" | "blackjack" | "penalty" | "mines" | "plinko" | "dice" | "keno" | "coinflip" | "scratch" | HouseGameKey;
 /** Crash, Baccarat, Hi-Lo, Money Wheel, Tower and Sweet Bonanza 2500. */
-export type HouseGameKey = "crash" | "baccarat" | "hilo" | "wheel" | "tower" | "candy" | "reef" | "eclipse" | "quarry";
+export type HouseGameKey = "crash" | "baccarat" | "hilo" | "wheel" | "tower" | "candy" | "reef" | "eclipse" | "quarry" | "deep";
 
 export type CasinoState = {
   /** Why the slot can't be played (the Casino's reason, or the slot being off), or null. */
@@ -1717,6 +1717,61 @@ export type QuarryState = HouseBasics<QuarryRecord> & {
   };
 };
 export type QuarrySpinResult = { id: string; balance: number; bet: number; cost: number; win: number; round: QuarryRound };
+
+/** Lantern Deep's symbols, as the API names them: four sea creatures (high), four ship's things (low), the angler (the free spins' wild and collector), the glowfish (cash) and the clam (scatter). */
+export type DeepHigh = "SWORDFISH" | "JELLYFISH" | "SEAHORSE" | "NAUTILUS";
+export type DeepLow = "ANCHOR" | "HELM" | "COMPASS" | "BOTTLE";
+export type DeepPaying = DeepHigh | "GLOWFISH" | DeepLow;
+export type DeepCell = DeepPaying | "ANGLER" | "CLAM";
+export type DeepJackpot = "MINI" | "MINOR" | "MAJOR";
+/** A line win: `count` in a row from the left, `win` in times the bet. */
+export type DeepLine = { line: number; symbol: DeepPaying; count: number; win: number };
+/** Cells are reel × 3 + row. Amounts are in times the bet. */
+export type DeepSpinPlay = {
+  free: boolean;
+  grid: DeepCell[][];
+  /** Each glowfish's value in times the bet; 0 elsewhere. */
+  values: number[][];
+  lines: DeepLine[];
+  /** Clams that gave free spins (paid spins only). */
+  scatter: { count: number; cells: number[]; spins: number } | null;
+  /** Clams that landed in a free spin: they fill the meter. */
+  clams: number[];
+  /** The anglers' collect: the cash cells (glowfish and lit creatures), their total, and that × the anglers. */
+  collect: { anglers: number[]; fish: number[]; total: number; win: number } | null;
+  /** Everything the spin pays, the treasure included. */
+  win: number;
+  /** Free spins: clams on the meter so far, stages lit, spins those stages just added, spins left, and the treasure if it opened. */
+  meter?: { clams: number; stage: number; added: number; left: number; jackpot: { name: DeepJackpot; win: number } | null };
+};
+export type DeepRound = { win: number; capped: boolean; freeSpins: number; jackpot: DeepJackpot | null; spins: DeepSpinPlay[] };
+export type DeepRecord = { game: "deep"; win: number; capped: boolean; freeSpins: number; jackpot: DeepJackpot | null };
+export type DeepState = HouseBasics<DeepRecord> & {
+  game: {
+    name: string;
+    bets: number[];
+    reels: number;
+    rows: number;
+    lines: number;
+    lineShapes: number[][];
+    high: DeepHigh[];
+    low: DeepLow[];
+    /** For 2, 3, 4 and 5 in a row, in times the bet. */
+    linePays: Record<DeepPaying, [number, number, number, number]>;
+    /** Free spins for 3, 4 and 5 clams. */
+    scatterSpins: Record<"3" | "4" | "5", number>;
+    fishValues: number[];
+    /** Each creature's cash value once the meter has lit it, in times the bet. */
+    creatureValues: Record<DeepHigh, number>;
+    clamsPerStage: number;
+    /** Each stage's extra spins, and the creature it lights (none for the last: clams turn into glowfish). */
+    stages: Array<{ spins: number; lights: DeepHigh | null }>;
+    jackpots: Array<{ name: DeepJackpot; times: number }>;
+    maxWin: number;
+    payoutRate: number;
+  };
+};
+export type DeepSpinResult = { id: string; balance: number; bet: number; cost: number; win: number; round: DeepRound };
 
 export type BaccaratSide = "PLAYER" | "BANKER" | "TIE";
 export type BaccaratHand = { player: PlayingCard[]; banker: PlayingCard[]; playerTotal: number; bankerTotal: number; winner: BaccaratSide };

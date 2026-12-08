@@ -46,7 +46,7 @@ const NEW_GAMES: Array<[CasinoGame, string, string, string]> = [
 ];
 
 /** Crash, Baccarat, Hi-Lo, Money Wheel and Tower, in the lobby's order. */
-const HOUSE_KEYS = ["crash", "baccarat", "hilo", "wheel", "tower", "candy", "reef", "eclipse", "quarry"] as const;
+const HOUSE_KEYS = ["crash", "baccarat", "hilo", "wheel", "tower", "candy", "reef", "eclipse", "quarry", "deep"] as const;
 
 /** The games' names on the staff switches; the slots keep their own names. */
 const GAME_LABELS: Record<CasinoGame, string> = {
@@ -70,6 +70,7 @@ const GAME_LABELS: Record<CasinoGame, string> = {
   reef: "Great Blue TM",
   eclipse: "Twin Eclipse",
   quarry: "Crystal Quarry",
+  deep: "Lantern Deep",
 };
 
 /** The Player's lobby: one tile per game. */
@@ -149,7 +150,7 @@ function CasinoLobby() {
           {has("eclipse") ? (
             <Link className="casino-tile is-eclipse has-cover" href="/dashboard/casino/eclipse">
               <span className="casino-tile-art" aria-hidden="true">
-                <CoverArt src="/casino/twin-eclipse.svg" fit="cover" />
+                <CoverArt src="/casino/twin-eclipse.jpg" fit="cover" position="50% 50%" />
               </span>
               <span className="casino-tile-body">
                 <strong>Twin Eclipse</strong>
@@ -157,6 +158,16 @@ function CasinoLobby() {
             </Link>
           ) : null}
           {/* Crystal Quarry is kept off the lobby for now; its page is still at /dashboard/casino/quarry. */}
+          {has("deep") ? (
+            <Link className="casino-tile is-deep has-cover" href="/dashboard/casino/deep">
+              <span className="casino-tile-art" aria-hidden="true">
+                <CoverArt src="/casino/lantern-deep.webp" fit="cover" position="50% 50%" />
+              </span>
+              <span className="casino-tile-body">
+                <strong>Lantern Deep</strong>
+              </span>
+            </Link>
+          ) : null}
           {has("roulette") ? (
             <Link className="casino-tile is-roulette has-cover" href="/dashboard/casino/roulette">
               <span className="casino-tile-art" aria-hidden="true">
@@ -488,6 +499,7 @@ function CasinoOverview({ me }: { me: MeResponse }) {
               ["reef", "Great Blue TM", tn(data.games.reef?.spins ?? 0, "{count} spin", "{count} spins")],
               ["eclipse", "Twin Eclipse", tn(data.games.eclipse?.spins ?? 0, "{count} spin", "{count} spins")],
               ["quarry", "Crystal Quarry", tn(data.games.quarry?.spins ?? 0, "{count} spin", "{count} spins")],
+              ["deep", "Lantern Deep", tn(data.games.deep?.spins ?? 0, "{count} spin", "{count} spins")],
               ["mines", t("Mines"), tn(data.games.mines.spins, "{count} round", "{count} rounds")],
               ["penalty", t("Penalty"), tn(data.games.penalty.spins, "{count} round", "{count} rounds")],
               ["plinko", "Plinko", tn(data.games.plinko.spins, "{count} ball", "{count} balls")],

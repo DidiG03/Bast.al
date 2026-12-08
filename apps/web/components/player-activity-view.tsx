@@ -43,6 +43,7 @@ const GAME_NAMES: Record<CasinoGameKey, string> = {
   reef: "Great Blue TM",
   eclipse: "Twin Eclipse",
   quarry: "Crystal Quarry",
+  deep: "Lantern Deep",
 };
 
 export function PlayerActivityView({ data }: { data: PlayerActivity }) {

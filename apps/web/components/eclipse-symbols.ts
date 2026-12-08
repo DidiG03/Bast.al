@@ -48,14 +48,16 @@ const ART: Partial<Record<EclipseCell, string>> = {
 /**
  * Pictures for one side only. On the Moon side Zeus is the top symbol, in place of the crescent moon, and the Wild is a
  * lightning bolt on a blue orb in a gold Greek-key ring; on the Sun side, a red horned sun sign on a lava orb in the
- * same ring (the framed WILD is now only a fallback picture). The eclipse wild, which fills its reel, is the same icon.
+ * same ring for its eclipse wild. On both sides the plain Wild is the framed WILD; in free spins it shows as the eclipse
+ * wild's picture too.
  * On the Sun side
  * the top symbol is a crowned king in flames, in place of the sun; the three-headed wolf takes the Pegasus's place and
  * a golden temple in lava the cloud temple's (the Bonus portal); the card ranks are the same letters in a ring of fire,
  * and the eagle, helmet and chalice are fiery ones of its own.
  */
 const SIDE_ART: Partial<Record<EclipseProfile, Partial<Record<EclipseCell, string>>>> = {
-  MOON: { ORB: "/casino/eclipse/zeus.webp", WILD: "/casino/eclipse/moon-wild.webp", XWILD: "/casino/eclipse/moon-wild.webp" },
+  // The Wild is the framed WILD (ART's) in normal play; in free spins the game shows its Wilds as XWILD, the lightning.
+  MOON: { ORB: "/casino/eclipse/zeus.webp", XWILD: "/casino/eclipse/moon-wild.webp" },
   SUN: {
     ACE: "/casino/eclipse/sun-ace.webp",
     KING: "/casino/eclipse/sun-king.webp",
@@ -68,19 +70,19 @@ const SIDE_ART: Partial<Record<EclipseProfile, Partial<Record<EclipseCell, strin
     ORB: "/casino/eclipse/sun-fire-king.webp",
     STAR: "/casino/eclipse/sun-wolves.webp",
     SCATTER: "/casino/eclipse/sun-temple.webp",
-    WILD: "/casino/eclipse/sun-wild.webp",
+    // The Wild is the framed WILD (ART's) in normal play; in free spins the game shows its Wilds as XWILD, this sign.
     XWILD: "/casino/eclipse/sun-wild.webp",
   },
 };
 
 /**
  * The Pegasus, the temple, Zeus (the Moon side's orb), the eagle and the helmet: drawn bigger than the rest, the
- * Pegasus, temple and Zeus biggest.
+ * Pegasus, temple, Zeus and the framed WILD biggest.
  */
 const BIG = new Set<EclipseCell>(["STAR", "SCATTER", "ORB", "PLANET", "COMET"]);
 
-/** The Pegasus, the temple (the Bonus portal) and Zeus: on the wide (Moon) reels they land bigger than their cell. */
-export const HUGE: readonly EclipseCell[] = ["STAR", "SCATTER", "ORB"];
+/** The Pegasus, the temple (the Bonus portal), Zeus and the framed WILD: on the wide reels they land bigger than their cell. */
+export const HUGE: readonly EclipseCell[] = ["STAR", "SCATTER", "ORB", "WILD"];
 
 /**
  * How much bigger than their cell the HUGE symbols are drawn on the wide (Moon) reels once they land, spilling a

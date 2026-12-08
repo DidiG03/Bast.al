@@ -214,6 +214,18 @@ type Props = {
    * the quick double pulse. Read once, as the reels are made.
    */
   winZoom?: number;
+  /**
+   * Symbols whose win (with `winZoom`) also flares, as in the user's recording of a Moon K: a red glow swells behind
+   * the picture and it burns bright gold as it zooms, then both fade as it settles. Read once, as the reels are made.
+   */
+  winFlare?: readonly string[];
+  /** Symbols whose win (with `winZoom`) also sets flames flickering up round the cell's sides and foot. Read once, as the reels are made. */
+  winFlames?: readonly string[];
+  /**
+   * True: a win's animation plays over and over until the next spin clears it, instead of once (the first pass still
+   * ends the round for the game). Read once, as the reels are made.
+   */
+  loopWins?: boolean;
   /** Turbo: the reels spin fast and land as soon as the result is in; the recorded sound is cut short to match. */
   turbo?: boolean;
   /** The bar between reels, in cell pixels (a cell is 128): 10 unless set. Read once, as the reels are made. */
@@ -292,7 +304,7 @@ function motionFor(app: Application): Motion {
   return motion;
 }
 
-export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({ grid, symbols, scatter, weights, draw: drawPicture = drawFruit, burn, instant, pace = "quick", smear = true, look = "glow", spinSound, spinNoise = true, sweep = true, winZoom, turbo = false, gap = GAP, cellWidth = CELL, oversize, bleed = 0, onReady, onFailed }, ref) {
+export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({ grid, symbols, scatter, weights, draw: drawPicture = drawFruit, burn, instant, pace = "quick", smear = true, look = "glow", spinSound, spinNoise = true, sweep = true, winZoom, winFlare, winFlames, loopWins = false, turbo = false, gap = GAP, cellWidth = CELL, oversize, bleed = 0, onReady, onFailed }, ref) {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<{
     app: Application;
@@ -401,16 +413,193 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
           timeline.to(target.scale, { x: by, y: by, duration: 0.28, ease: "back.out(2)" });
           timeline.to(target.scale, { x: 1, y: 1, duration: 0.3, ease: "power2.inOut" }, "+=0.55");
         });
-      // A picture whose win is the zoom: SpriteSymbol's own picture (its anchor at the centre), grown and held.
+      /** A soft red disc, fading out from its middle: the glow behind a flaring symbol. Made once. */
+      const flareSet = new Set(winFlare ?? []);
+      const glowTexture = (() => {
+        if (flareSet.size === 0) return null;
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = size;
+        const context = canvas.getContext("2d");
+        if (!context) return null;
+        const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        gradient.addColorStop(0, "rgba(255, 70, 40, 0.95)");
+        gradient.addColorStop(0.45, "rgba(230, 40, 30, 0.55)");
+        gradient.addColorStop(1, "rgba(180, 20, 30, 0)");
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, size, size);
+        return new Texture({ source: new CanvasSource({ resource: canvas }) });
+      })();
+      /**
+       * Flames: tongues of fire, gold at the root through orange to a red tip, in three shapes (leaning left, upright,
+       * leaning right), drawn once. Each root is at its bottom middle. Laid over the cell as they are, not added on:
+       * added onto the blue and purple reels they turn pink.
+       */
+      const flameSet = new Set(winFlames ?? []);
+      const flameTextures = (() => {
+        if (flameSet.size === 0) return [];
+        return [-0.4, 0.05, 0.4].flatMap((bend) => {
+          const width = 64;
+          const height = 128;
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const context = canvas.getContext("2d");
+          if (!context) return [];
+          const tongue = (scale: number, stops: Array<[number, string]>) => {
+            const w = width * scale;
+            const h = height * scale;
+            const x = width / 2;
+            const y = height - 2;
+            const tip = x + bend * w * 0.5;
+            context.beginPath();
+            context.moveTo(tip, y - h);
+            context.bezierCurveTo(x + w * 0.08 + bend * w * 0.25, y - h * 0.62, x + w * 0.5, y - h * 0.42, x + w * 0.42, y - h * 0.15);
+            context.bezierCurveTo(x + w * 0.36, y - h * 0.02, x + w * 0.16, y, x, y);
+            context.bezierCurveTo(x - w * 0.16, y, x - w * 0.36, y - h * 0.02, x - w * 0.42, y - h * 0.15);
+            context.bezierCurveTo(x - w * 0.5, y - h * 0.42, x - w * 0.08 + bend * w * 0.25, y - h * 0.62, tip, y - h);
+            context.closePath();
+            const gradient = context.createLinearGradient(0, y, 0, y - h);
+            for (const [at, color] of stops) gradient.addColorStop(at, color);
+            context.fillStyle = gradient;
+            context.fill();
+          };
+          tongue(1, [[0, "rgba(230, 50, 5, 0.75)"], [0.5, "rgba(200, 30, 5, 0.5)"], [1, "rgba(140, 10, 0, 0)"]]);
+          tongue(0.7, [[0, "rgba(255, 120, 10, 0.8)"], [0.55, "rgba(240, 80, 10, 0.55)"], [1, "rgba(220, 50, 5, 0)"]]);
+          tongue(0.4, [[0, "rgba(255, 215, 90, 0.9)"], [0.6, "rgba(255, 160, 40, 0.6)"], [1, "rgba(255, 120, 20, 0)"]]);
+          return [new Texture({ source: new CanvasSource({ resource: canvas }) })];
+        });
+      })();
+      /** Where the flames stand round a cell, from its middle, in cells: seven along the foot, four up each side. */
+      const FLAMES = [
+        ...[-0.42, -0.28, -0.14, 0, 0.14, 0.28, 0.42].map((x, index) => ({ x, y: 0.52, w: 0.26, h: 0.4 + ((index * 37) % 5) * 0.05 })),
+        ...[-1, 1].flatMap((side) => [0.4, 0.18, -0.04, -0.26].map((y, index) => ({ x: side * 0.48, y, w: 0.2, h: 0.34 - index * 0.03 }))),
+      ];
+      /** The flames round one symbol's cell: made the first time it wins, lit for each win, put out at once when stopped. */
+      class FlameRing {
+        private fire: InstanceType<typeof Container> | null = null;
+        private burning: Array<{ kill(): unknown }> = [];
+        /** Lights them round a cell of this size, centred on `centre` in `view`, just over its child `under`. */
+        light(view: InstanceType<typeof Container>, under: InstanceType<typeof Container>, centre: { x: number; y: number }, cell: { width: number; height: number }, gsap: unknown) {
+          this.out();
+          if (flameTextures.length === 0) return;
+          if (!this.fire) {
+            this.fire = new Container();
+            for (let index = 0; index < FLAMES.length; index += 1) {
+              const flame = new Sprite(flameTextures[(index * 2) % flameTextures.length]);
+              flame.anchor.set(0.5, 1);
+              this.fire.addChild(flame);
+            }
+          }
+          const fire = this.fire;
+          // Just over the picture (under a flaring letter's bright copy), so a framed picture, zoomed, doesn't hide them.
+          if (fire.parent !== view) view.addChildAt(fire, view.getChildIndex(under) + 1);
+          fire.position.set(centre.x, centre.y);
+          const tween = gsap as { to(target: object, vars: object): { kill(): unknown } };
+          fire.children.forEach((child, index) => {
+            const flame = child as InstanceType<typeof Sprite>;
+            const spot = FLAMES[index]!;
+            flame.position.set(spot.x * cell.width, spot.y * cell.height);
+            flame.width = spot.w * cell.width;
+            flame.height = spot.h * cell.height;
+            const base = { x: flame.scale.x, y: flame.scale.y };
+            flame.alpha = 0;
+            flame.rotation = spot.x * 0.6;
+            const beat = 0.09 + Math.random() * 0.08;
+            this.burning.push(
+              tween.to(flame, { alpha: 0.95, duration: 0.18, delay: Math.random() * 0.12, ease: "power1.out" }),
+              tween.to(flame, { alpha: 0, duration: 0.3, delay: 0.85 + Math.random() * 0.1, ease: "power1.in" }),
+              // Licking up and down, an odd number of times so it ends at its own height.
+              tween.to(flame.scale, { y: base.y * (1.2 + Math.random() * 0.3), x: base.x * (0.82 + Math.random() * 0.12), duration: beat, yoyo: true, repeat: 2 * Math.round(1.15 / (2 * beat)) - 1, ease: "sine.inOut" }),
+            );
+          });
+        }
+        out() {
+          for (const tween of this.burning) tween.kill();
+          this.burning = [];
+          if (this.fire) for (const flame of this.fire.children) flame.alpha = 0;
+        }
+      }
+      type Scalable = { scale: { x: number; y: number; set(x: number, y: number): void } };
+      // A picture whose win is the zoom: SpriteSymbol's own picture, anchored at its middle and put at the cell's
+      // middle (SpriteSymbol anchors it at its top-left corner), so it grows from its centre. A flaring one also has
+      // the glow behind it and a bright copy of itself over it, added onto it (so it lightens).
       class ZoomSprite extends SpriteSymbol {
+        private glow: InstanceType<typeof Sprite> | null = null;
+        private shine: InstanceType<typeof Sprite> | null = null;
+        private flaring: { kill(): unknown } | null = null;
+        private readonly fire = new FlameRing();
+        constructor(options: { textures: Record<string, InstanceType<typeof Texture>> }) {
+          super({ ...options, anchor: { x: 0.5, y: 0.5 } });
+        }
+        resize(width: number, height: number) {
+          super.resize(width, height);
+          (this as unknown as { _sprite: InstanceType<typeof Sprite> })._sprite.position.set(width / 2, height / 2);
+        }
         private picture() {
-          const self = this as unknown as { _sprite?: { scale: { x: number; y: number; set(x: number, y: number): void } }; _perspective?: { isActive: boolean; mesh: { scale: { x: number; y: number; set(x: number, y: number): void } } } };
+          const self = this as unknown as { _sprite?: InstanceType<typeof Sprite>; _perspective?: { isActive: boolean; mesh: Scalable } };
           return self._perspective?.isActive ? self._perspective.mesh : self._sprite;
+        }
+        private flare(picture: InstanceType<typeof Sprite>, gsap: { to(target: object, vars: object): unknown; timeline(options: object): { to(target: object, vars: object, at?: string | number): unknown } }) {
+          if (!glowTexture) return;
+          if (!this.glow) {
+            this.glow = new Sprite(glowTexture);
+            this.glow.anchor.set(0.5);
+            this.view.addChildAt(this.glow, 0);
+            this.shine = new Sprite();
+            this.shine.anchor.set(0.5);
+            this.shine.blendMode = "add";
+            this.view.addChild(this.shine);
+          }
+          const glow = this.glow;
+          const shine = this.shine!;
+          shine.texture = picture.texture;
+          for (const layer of [glow, shine]) layer.position.copyFrom(picture.position);
+          glow.width = picture.width * 0.9;
+          glow.height = picture.height * 0.9;
+          const glowSize = { x: glow.scale.x, y: glow.scale.y };
+          shine.width = picture.width;
+          shine.height = picture.height;
+          const by = winZoom ?? 1;
+          glow.alpha = 0;
+          shine.alpha = 0;
+          shine.scale.copyFrom(picture.scale);
+          const timeline = gsap.timeline({});
+          this.flaring = timeline as unknown as { kill(): unknown };
+          // The glow swells first, the picture zooms and burns bright, holds, and everything settles back.
+          timeline.to(glow, { alpha: 1, duration: 0.2, ease: "power1.out" }, 0);
+          timeline.to(glow.scale, { x: glowSize.x * by, y: glowSize.y * by, duration: 0.3, ease: "power2.out" }, 0.1);
+          timeline.to(shine.scale, { x: shine.scale.x * by, y: shine.scale.y * by, duration: 0.28, ease: "back.out(2)" }, 0);
+          timeline.to(shine, { alpha: 0.75, duration: 0.25, ease: "power2.out" }, 0.12);
+          timeline.to(shine, { alpha: 0, duration: 0.35, ease: "power2.in" }, 0.75);
+          timeline.to(shine.scale, { x: shine.scale.x, y: shine.scale.y, duration: 0.3, ease: "power2.inOut" }, 0.83);
+          timeline.to(glow.scale, { x: glowSize.x, y: glowSize.y, duration: 0.3, ease: "power2.inOut" }, 0.83);
+          timeline.to(glow, { alpha: 0, duration: 0.3, ease: "power1.in" }, 0.9);
+        }
+        private unflare() {
+          this.fire.out();
+          this.flaring?.kill();
+          this.flaring = null;
+          for (const layer of [this.glow, this.shine]) {
+            if (!layer) continue;
+            this.gsap.killTweensOf(layer);
+            this.gsap.killTweensOf(layer.scale);
+            layer.alpha = 0;
+          }
         }
         playWin() {
           const picture = this.picture();
           if (!picture || !winZoom) return super.playWin();
           this.gsap.killTweensOf(picture.scale);
+          this.unflare();
+          const self = this as unknown as { _perspective?: { isActive: boolean } };
+          if (!self._perspective?.isActive) {
+            if (flareSet.has(this.symbolId)) this.flare(picture as InstanceType<typeof Sprite>, this.gsap as never);
+            if (flameSet.has(this.symbolId)) {
+              const shown = picture as InstanceType<typeof Sprite>;
+              this.fire.light(this.view, shown, shown.position, { width: shown.width / shown.scale.x, height: shown.height / shown.scale.y }, this.gsap);
+            }
+          }
           return zoomWin(this.gsap as never, picture, winZoom);
         }
         stopAnimation() {
@@ -419,6 +608,7 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
             this.gsap.killTweensOf(picture.scale);
             picture.scale.set(1, 1);
           }
+          this.unflare();
           super.stopAnimation();
         }
       }
@@ -458,13 +648,16 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
           this.picture.width = this.cell.width * this.grow;
           this.picture.height = this.cell.height * this.grow;
         }
+        private readonly fire = new FlameRing();
         playWin() {
+          if (flameSet.has(this.symbolId)) this.fire.light(this.view, this.holder, this.holder.position, this.cell, this.gsap);
           if (winZoom) return zoomWin(this.gsap as never, this.holder, 1 + (winZoom - 1) * 0.7);
           return new Promise<void>((resolve) => {
             this.gsap.to(this.holder.scale, { x: 1.08, y: 1.08, duration: 0.15, yoyo: true, repeat: 1, ease: "power2.inOut", onComplete: () => resolve() });
           });
         }
         stopAnimation() {
+          this.fire.out();
           this.gsap.killTweensOf(this.holder.scale);
           this.holder.scale.set(1, 1);
         }
@@ -830,8 +1023,9 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
       };
       const presenter = new WinPresenter(reelSet, {
         dimLosers: false,
-        // One pass only: looping forever kept the Pixi ticker (and Sizzling Hot's fire) running until the next spin and overheated phones.
-        cycles: 1,
+        // One pass only unless `loopWins`: looping forever keeps the Pixi ticker (and Sizzling Hot's fire) running until
+        // the next spin, which overheated phones with the fire.
+        cycles: loopWins && !instantRef.current ? -1 : 1,
         sortByValue: false,
         // A sweep from the left reel, so the eye follows the line.
         stagger: instantRef.current || !sweep ? 0 : 70,
@@ -862,7 +1056,7 @@ export const SlotReels = forwardRef<SlotReelsHandle, Props>(function SlotReels({
           paintFire();
         }
         showing.current.onShow?.(index);
-        // Every win has been shown once: the round is done (cycles: 1 ends after this pass).
+        // Every win has been shown once: the round is done (cycles: 1 ends after this pass; looping, the rest replay).
         showing.current.shown += 1;
         if (showing.current.shown === showing.current.wins.length) {
           const done = showing.current.onRound;

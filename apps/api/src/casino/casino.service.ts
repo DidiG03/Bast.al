@@ -118,6 +118,7 @@ const GAME_OF_KIND: Record<CasinoPlayKind, LastGame["game"]> = {
   REEF: "reef",
   ECLIPSE: "eclipse",
   QUARRY: "quarry",
+  DEEP: "deep",
 };
 
 export type LastGame = {
@@ -550,7 +551,7 @@ export class CasinoService {
     const houseRows = await this.prisma.$queryRaw<Array<{ player_id: string; kind: string; rounds: bigint; staked: Prisma.Decimal | null; won: Prisma.Decimal | null }>>`
       SELECT s.player_id, s.kind::text AS kind, COUNT(*) AS rounds, SUM(s.stake) AS staked, SUM(s.win) AS won
       FROM casino_spins s
-      WHERE ${scope} AND s.created_at >= ${period.from} AND s.created_at < ${period.to} AND s.kind::text IN ('WHEEL', 'BACCARAT', 'HILO', 'TOWER', 'CRASH', 'CANDY', 'REEF', 'ECLIPSE', 'QUARRY')
+      WHERE ${scope} AND s.created_at >= ${period.from} AND s.created_at < ${period.to} AND s.kind::text IN ('WHEEL', 'BACCARAT', 'HILO', 'TOWER', 'CRASH', 'CANDY', 'REEF', 'ECLIPSE', 'QUARRY', 'DEEP')
       GROUP BY s.player_id, s.kind
     `;
     const gameOfKind = Object.fromEntries(Object.entries(HOUSE_KINDS).map(([game, kind]) => [kind, game as HouseGame]));

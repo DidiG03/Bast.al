@@ -1,4 +1,4 @@
-// Run with `npm test --workspace apps/api` (builds first). Lantern Deep's rules (src/casino/deep.ts): the lines, the
+// Run with `npm test --workspace apps/api` (builds first). Fishin' Bonanza's rules (src/casino/deep.ts): the lines, the
 // clams, the anglers' collect, the lamp meter, the treasure, the cap and the payout rate.
 import assert from "node:assert/strict";
 import { test } from "node:test";

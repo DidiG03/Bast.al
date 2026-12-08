@@ -26,11 +26,11 @@ const LEDGER_NAMES: Record<HouseGame, { name: string; one: string; many: string 
   crash: { name: "Crash", one: "round", many: "rounds" },
   candy: { name: "Sweet Bonanza 2500", one: "spin", many: "spins" },
   reef: { name: "Great Blue TM", one: "spin", many: "spins" },
-  eclipse: { name: "Twin Eclipse", one: "spin", many: "spins" },
+  eclipse: { name: "Zeus Vs Hades Gods Of War 250", one: "spin", many: "spins" },
   quarry: { name: "Crystal Quarry", one: "spin", many: "spins" },
-  deep: { name: "Lantern Deep", one: "spin", many: "spins" },
+  deep: { name: "Fishin' Bonanza", one: "spin", many: "spins" },
 };
-const NAMES: Record<HouseGame, string> = { wheel: "Money Wheel", baccarat: "Baccarat", hilo: "Hi-Lo", tower: "Tower", crash: "Crash", candy: "Sweet Bonanza 2500", reef: "Great Blue TM", eclipse: "Twin Eclipse", quarry: "Crystal Quarry", deep: "Lantern Deep" };
+const NAMES: Record<HouseGame, string> = { wheel: "Money Wheel", baccarat: "Baccarat", hilo: "Hi-Lo", tower: "Tower", crash: "Crash", candy: "Sweet Bonanza 2500", reef: "Great Blue TM", eclipse: "Zeus Vs Hades Gods Of War 250", quarry: "Crystal Quarry", deep: "Fishin' Bonanza" };
 
 /** Each game has its own line per Player per day in their balance ledger. */
 export const houseLedgerLineId = (game: HouseGame, playerId: string, at: Date) => `${game}_${playerId}_${dayKey(at)}`;

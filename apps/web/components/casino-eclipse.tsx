@@ -204,9 +204,9 @@ type Banner = { title: string; lines: string[]; amount?: number; card?: { won: s
 /** Where a round's free spins stand. */
 type FreeRun = { at: number; of: number; win: number };
 
-/** Twin Eclipse, for a Player: the cabinet, the two sides, the super spins, buying free spins, autoplay and the rules. */
+/** Zeus Vs Hades Gods Of War 250, for a Player: the cabinet, the two sides, the super spins, buying free spins, autoplay and the rules. */
 export function EclipseGame() {
-  useCasinoSession("eclipse", "Twin Eclipse");
+  useCasinoSession("eclipse", "Zeus Vs Hades Gods Of War 250");
   const { getToken } = useAuth();
   const i18n = useI18n();
   const { t, tn, ts } = i18n;
@@ -1308,7 +1308,7 @@ export function EclipseGame() {
         </>
       )}
 
-      <LastSpins help="Your newest Twin Eclipse rounds. They're also in My money, as one Twin Eclipse line for each day.">
+      <LastSpins help="Your newest Zeus Vs Hades Gods Of War 250 rounds. They're also in My money, as one Zeus Vs Hades Gods Of War 250 line for each day.">
         <History recent={recent} i18n={i18n} />
       </LastSpins>
 

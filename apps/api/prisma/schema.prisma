@@ -962,11 +962,11 @@ enum CasinoPlayKind {
   CANDY
   /// A paid spin of Great Blue TM with every free spin its bonus gave (played out at once).
   REEF
-  /// A round of Twin Eclipse: a paid spin with the free spins it gave, or free spins bought (played out at once).
+  /// A round of Zeus Vs Hades Gods Of War 250: a paid spin with the free spins it gave, or free spins bought (played out at once).
   ECLIPSE
   /// A paid spin of Crystal Quarry with every free spin it gave (played out at once).
   QUARRY
-  /// A paid spin of Lantern Deep with every free spin it gave (played out at once).
+  /// A paid spin of Fishin' Bonanza with every free spin it gave (played out at once).
   DEEP
 }
 

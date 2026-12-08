@@ -1,4 +1,4 @@
-// Run with `npm test --workspace apps/api` (builds first). Twin Eclipse's rules: 15 lines, wilds, eclipses that fill
+// Run with `npm test --workspace apps/api` (builds first). Zeus Vs Hades Gods Of War 250's rules: 15 lines, wilds, eclipses that fill
 // their reel with an adding multiplier, three scatters for 10 free spins with sticky eclipses, super spins, buying free
 // spins on two sides, and the 25,000× cap. The payout rate is measured by scripts/eclipse-rtp.mjs.
 import assert from "node:assert/strict";

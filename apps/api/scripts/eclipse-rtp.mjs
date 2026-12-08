@@ -1,4 +1,4 @@
-// Twin Eclipse's payout rate, by simulation: `node scripts/eclipse-rtp.mjs [rounds] [seed] [side] [mode]` after
+// Zeus Vs Hades Gods Of War 250's payout rate, by simulation: `node scripts/eclipse-rtp.mjs [rounds] [seed] [side] [mode]` after
 // `nest build` (it plays the rules in dist/casino/eclipse.js, exactly as the API does). With no side or mode it
 // measures every side and mode. Prints each one's payout rate with its standard error, how often free spins come
 // and what they pay on average, and the biggest win.

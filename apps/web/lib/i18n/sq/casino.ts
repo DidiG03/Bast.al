@@ -1043,8 +1043,8 @@ export const casino: Record<string, string> = {
   "Starfish": "Yll deti",
   "Nine": "Nënta",
   "Your newest Great Blue TM spins. They're also in My money, as one Great Blue TM line for each day.": "Rrotullimet e tua më të reja në Great Blue TM. Janë edhe te Paratë e mia, si një rresht Great Blue TM për çdo ditë.",
-  // Twin Eclipse.
-  "Twin Eclipse": "Twin Eclipse",
+  // Zeus Vs Hades Gods Of War 250.
+  "Zeus Vs Hades Gods Of War 250": "Zeus Vs Hades Gods Of War 250",
   "Pick the Sun or the Moon.": "Zgjidh Diellin ose Hënën.",
   "Pick a normal spin, a super spin, or free spins to buy.": "Zgjidh një rrotullim të zakonshëm, një super rrotullim, ose rrotullime falas për të blerë.",
   "This costs more than {amount}: pick a smaller bet.": "Kjo kushton më shumë se {amount}: zgjidh një bast më të vogël.",
@@ -1107,7 +1107,7 @@ export const casino: Record<string, string> = {
   "Normal spin": "Rrotullim i zakonshëm",
   "Super spin 1": "Super rrotullimi 1",
   "Super spin 2": "Super rrotullimi 2",
-  "Your newest Twin Eclipse rounds. They're also in My money, as one Twin Eclipse line for each day.": "Raundet e tua më të reja në Twin Eclipse. Janë edhe te Paratë e mia, si një rresht Twin Eclipse për çdo ditë.",
+  "Your newest Zeus Vs Hades Gods Of War 250 rounds. They're also in My money, as one Zeus Vs Hades Gods Of War 250 line for each day.": "Raundet e tua më të reja në Zeus Vs Hades Gods Of War 250. Janë edhe te Paratë e mia, si një rresht Zeus Vs Hades Gods Of War 250 për çdo ditë.",
   "{count} free spin played": "{count} rrotullim falas u luajt",
   "{count} free spins played": "{count} rrotullime falas u luajtën",
   "In {count} free spin": "Në {count} rrotullim falas",
@@ -1166,7 +1166,7 @@ export const casino: Record<string, string> = {
   "Helmet": "Helmetë",
   "Golden geode": "Geodë e artë",
   "Your newest Crystal Quarry spins, with the free spins they gave. They're also in My money, as one Crystal Quarry line for each day.": "Rrotullimet e tua më të reja në Crystal Quarry, me rrotullimet falas që dhanë. Janë edhe te Paratë e mia, si një rresht Crystal Quarry për çdo ditë.",
-  // Lantern Deep
+  // Fishin' Bonanza
   "The deep opens!": "Thellësia hapet!",
   "The lamp burns brighter!": "Llamba ndriçon më fort!",
   "+{count} free spins": "+{count} rrotullime falas",
@@ -1180,7 +1180,7 @@ export const casino: Record<string, string> = {
   "Skip to the end": "Kalo në fund",
   "Stop {count}": "Ndalo {count}",
   "Last spins": "Rrotullimet e fundit",
-  "Your newest Lantern Deep spins, with the free spins they gave. They're also in My money, as one Lantern Deep line for each day.": "Rrotullimet e tua më të reja në Lantern Deep, me rrotullimet falas që dhanë. Janë edhe te Paratë e mia, si një rresht Lantern Deep për çdo ditë.",
+  "Your newest Fishin' Bonanza spins, with the free spins they gave. They're also in My money, as one Fishin' Bonanza line for each day.": "Rrotullimet e tua më të reja në Fishin' Bonanza, me rrotullimet falas që dhanë. Janë edhe te Paratë e mia, si një rresht Fishin' Bonanza për çdo ditë.",
   "Paid spin": "Rrotullim i paguar",
   "Pays shown for a total bet of {amount}, played on 10 fixed lines. A line pays for 3, 4 or 5 of a symbol in a row from the left reel (the swordfish for 2 as well); only the best win on each line is paid, and wins on different lines add up.": "Pagesat për një bast total prej {amount}, të luajtur në 10 linja fikse. Një linjë paguan për 3, 4 ose 5 të njëjtin simbol radhazi nga rrotulla e majtë (peshku-shpatë edhe për 2); në çdo linjë paguhet vetëm fitimi më i mirë, dhe fitimet në linja të ndryshme mblidhen.",
   "Giant clam": "Guaskë gjigante",

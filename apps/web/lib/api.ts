@@ -1613,7 +1613,7 @@ export type ReefState = HouseBasics<ReefRecord> & {
 /** `bet` is the bet on all the lines; `cost` what this spin cost, `lines` of them at a line bet each. */
 export type ReefSpinResult = { id: string; balance: number; bet: number; lines: number; cost: number; win: number; round: ReefRound };
 
-/** Twin Eclipse's symbols, as the API names them. XWILD is the eclipse, the expanding wild; SCATTER lands on reels 1, 3 and 5. */
+/** Zeus Vs Hades Gods Of War 250's symbols, as the API names them. XWILD is the eclipse, the expanding wild; SCATTER lands on reels 1, 3 and 5. */
 export type EclipsePaying = "ORB" | "PLANET" | "COMET" | "STAR" | "HOURGLASS" | "ACE" | "KING" | "QUEEN" | "JACK" | "TEN";
 export type EclipseCell = EclipsePaying | "WILD" | "XWILD" | "SCATTER";
 /** The side played: the Moon, Olympus (free spins more often, smaller) or the Sun, Hades (rarer, bigger). */
@@ -1718,7 +1718,7 @@ export type QuarryState = HouseBasics<QuarryRecord> & {
 };
 export type QuarrySpinResult = { id: string; balance: number; bet: number; cost: number; win: number; round: QuarryRound };
 
-/** Lantern Deep's symbols, as the API names them: four sea creatures (high), four ship's things (low), the angler (the free spins' wild and collector), the glowfish (cash) and the clam (scatter). */
+/** Fishin' Bonanza's symbols, as the API names them: four sea creatures (high), four ship's things (low), the angler (the free spins' wild and collector), the glowfish (cash) and the clam (scatter). */
 export type DeepHigh = "SWORDFISH" | "JELLYFISH" | "SEAHORSE" | "NAUTILUS";
 export type DeepLow = "ANCHOR" | "HELM" | "COMPASS" | "BOTTLE";
 export type DeepPaying = DeepHigh | "GLOWFISH" | DeepLow;

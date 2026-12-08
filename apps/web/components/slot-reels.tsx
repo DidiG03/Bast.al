@@ -140,7 +140,7 @@ const PACES: Record<Pace, PaceConfig> = {
     // Speed changes are eased, not stepped: up to full speed in about a third of a second, down to the stop's crawl in about half.
     drive: { accelFrames: 20, decelFrames: 32, jerkFrames: 160 },
   },
-  // Twin Eclipse: fast reels in long streaks. Each reel, a beat after the one before, lifts a third of a cell, falls
+  // Zeus Vs Hades Gods Of War 250: fast reels in long streaks. Each reel, a beat after the one before, lifts a third of a cell, falls
   // back and shoots down, smeared within a moment. It runs at half a cell a frame; as it stops, the symbols it lands on
   // come in sharp at half that, the reel runs straight past its stop by a fifth of a cell, and settles back. The reels
   // stop about a third of a second apart. Measured off the owner's recordings, frame by frame.

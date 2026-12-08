@@ -1,7 +1,7 @@
 import type { EclipseCell, EclipseProfile } from "../lib/api";
 
 /**
- * Twin Eclipse's symbols, drawn in the browser: no pictures to load. Each side has its own colours (the Sun warm
+ * Zeus Vs Hades Gods Of War 250's symbols, drawn in the browser: no pictures to load. Each side has its own colours (the Sun warm
  * golds and reds, the Moon cool silvers and violets); the shapes are the same, so a symbol pays the same on both.
  * Each is drawn once per side and size.
  */

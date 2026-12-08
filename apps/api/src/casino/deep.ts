@@ -1,7 +1,7 @@
 import { randomInt } from "crypto";
 
 /**
- * Lantern Deep, Shtatat.al's own deep-sea slot. This file is the game's whole definition, used as it is by the API,
+ * Fishin' Bonanza, Shtatat.al's own deep-sea slot. This file is the game's whole definition, used as it is by the API,
  * the tests and the payout-rate script (scripts/deep-rtp.mjs), so what's measured is what's played. It's pure: no
  * database, no money.
  *
@@ -27,7 +27,7 @@ import { randomInt } from "crypto";
  * Amounts here are in thousandths of the bet (1000 = the bet back).
  */
 
-export const GAME_NAME = "Lantern Deep";
+export const GAME_NAME = "Fishin' Bonanza";
 /** Amounts are in thousandths of the bet: this much is the bet back. */
 export const UNIT = 1000;
 export const REELS = 5;

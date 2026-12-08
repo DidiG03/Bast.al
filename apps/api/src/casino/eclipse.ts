@@ -1,7 +1,7 @@
 import { randomInt } from "crypto";
 
 /**
- * Twin Eclipse, Shtatat.al's own sky slot. This file is the game's whole definition, used as it is by the API, the
+ * Zeus Vs Hades Gods Of War 250, Shtatat.al's own sky slot. This file is the game's whole definition, used as it is by the API, the
  * tests and the payout-rate script (scripts/eclipse-rtp.mjs), so what's measured is what's played. It's pure: no
  * database, no money.
  *
@@ -28,7 +28,7 @@ import { randomInt } from "crypto";
  * Amounts here are in hundredths of the bet (100 = the bet back).
  */
 
-export const GAME_NAME = "Twin Eclipse";
+export const GAME_NAME = "Zeus Vs Hades Gods Of War 250";
 export const REELS = 5;
 export const ROWS = 5;
 export const LINES = 15;

@@ -222,7 +222,7 @@ export class HouseGamesService {
     return { id: result.id, balance: result.balance, bet, cost: result.stake, win: Quarry.winCents(Math.round(bet * 100), played.win) / 100, round: Quarry.record(played) };
   }
 
-  // ——— Lantern Deep ———
+  // ——— Fishin' Bonanza ———
 
   async deepState(actor: Actor) {
     const basics = await this.house.basics(actor, "deep", Deep.BETS);
@@ -272,7 +272,7 @@ export class HouseGamesService {
     return { id: result.id, balance: result.balance, bet, cost: result.stake, win: Deep.winCents(Math.round(bet * 100), played.win) / 100, round: Deep.record(played) };
   }
 
-  // ——— Twin Eclipse ———
+  // ——— Zeus Vs Hades Gods Of War 250 ———
 
   async eclipseState(actor: Actor) {
     const basics = await this.house.basics(actor, "eclipse", Eclipse.BETS);

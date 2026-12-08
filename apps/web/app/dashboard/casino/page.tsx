@@ -68,9 +68,9 @@ const GAME_LABELS: Record<CasinoGame, string> = {
   tower: msg("Tower"),
   candy: "Sweet Bonanza 2500",
   reef: "Great Blue TM",
-  eclipse: "Twin Eclipse",
+  eclipse: "Zeus Vs Hades Gods Of War 250",
   quarry: "Crystal Quarry",
-  deep: "Lantern Deep",
+  deep: "Fishin' Bonanza",
 };
 
 /** The Player's lobby: one tile per game. */
@@ -153,7 +153,7 @@ function CasinoLobby() {
                 <CoverArt src="/casino/twin-eclipse.jpg" fit="cover" position="50% 50%" />
               </span>
               <span className="casino-tile-body">
-                <strong>Twin Eclipse</strong>
+                <strong>Zeus Vs Hades Gods Of War 250</strong>
               </span>
             </Link>
           ) : null}
@@ -161,10 +161,10 @@ function CasinoLobby() {
           {has("deep") ? (
             <Link className="casino-tile is-deep has-cover" href="/dashboard/casino/deep">
               <span className="casino-tile-art" aria-hidden="true">
-                <CoverArt src="/casino/lantern-deep.webp" fit="cover" position="50% 50%" />
+                <CoverArt src="/casino/lantern-deep.webp?v=3" fit="cover" position="50% 50%" />
               </span>
               <span className="casino-tile-body">
-                <strong>Lantern Deep</strong>
+                <strong>Fishin' Bonanza</strong>
               </span>
             </Link>
           ) : null}
@@ -497,9 +497,9 @@ function CasinoOverview({ me }: { me: MeResponse }) {
               ["book", "Book of Ra", `${tn(data.games.book.spins, "{count} spin", "{count} spins")} · ${tn(data.games.book.freeSpins, "{count} free spin", "{count} free spins")}`],
               ["candy", "Sweet Bonanza 2500", tn(data.games.candy?.spins ?? 0, "{count} spin", "{count} spins")],
               ["reef", "Great Blue TM", tn(data.games.reef?.spins ?? 0, "{count} spin", "{count} spins")],
-              ["eclipse", "Twin Eclipse", tn(data.games.eclipse?.spins ?? 0, "{count} spin", "{count} spins")],
+              ["eclipse", "Zeus Vs Hades Gods Of War 250", tn(data.games.eclipse?.spins ?? 0, "{count} spin", "{count} spins")],
               ["quarry", "Crystal Quarry", tn(data.games.quarry?.spins ?? 0, "{count} spin", "{count} spins")],
-              ["deep", "Lantern Deep", tn(data.games.deep?.spins ?? 0, "{count} spin", "{count} spins")],
+              ["deep", "Fishin' Bonanza", tn(data.games.deep?.spins ?? 0, "{count} spin", "{count} spins")],
               ["mines", t("Mines"), tn(data.games.mines.spins, "{count} round", "{count} rounds")],
               ["penalty", t("Penalty"), tn(data.games.penalty.spins, "{count} round", "{count} rounds")],
               ["plinko", "Plinko", tn(data.games.plinko.spins, "{count} ball", "{count} balls")],

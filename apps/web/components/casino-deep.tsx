@@ -20,7 +20,7 @@ import "./casino-deep.css";
 /** The rounded, heavy letters on the creatures' paper price tags. */
 const tagFont = Fredoka({ subsets: ["latin"], weight: "700", variable: "--deep-tag-font" });
 
-const GAME = "Lantern Deep";
+const GAME = "Fishin' Bonanza";
 const REELS = 5;
 const ROWS = 3;
 /** A cell's number in the API's results: reel × 3 + row. */
@@ -159,7 +159,7 @@ function CountUp({ to, ms = 1600, bare = false }: { to: number; ms?: number; bar
 
 /** The water behind the cabinet: a short loop, with a still of the same scene until it plays. */
 const BACKGROUND = { video: "/casino/deep/background.mp4", poster: "/casino/deep/background.jpg" };
-/** Lantern Deep's background music, looped while the game is open. */
+/** Fishin' Bonanza's background music, looped while the game is open. */
 const MUSIC = "/casino/deep/music.m4a";
 /** The sounds of the turbo (boost) button switching on and off. */
 const BOOST_SOUNDS = { on: "/casino/deep/booston.m4a", off: "/casino/deep/boostoff.m4a" };
@@ -167,8 +167,8 @@ const BOOST_SOUNDS = { on: "/casino/deep/booston.m4a", off: "/casino/deep/boosto
  * The opening screen's panel: the anchors, the rope and the START porthole in one picture, with the two mode lights
  * cut out of it so the chosen one can glow. Positions are in the picture's own pixels (1730 × 576).
  */
-/** The game's sign in the top left: the name on a wooden board (640 × 327). */
-const SIGN = "/casino/deep/sign.webp";
+/** The game's sign in the top left: the name on a wooden board. */
+const SIGN = "/casino/deep/sign.webp?v=2";
 const START_PANEL = { src: "/casino/deep/start/panel.webp", width: 1730, height: 576 };
 /**
  * The modes to choose between on the opening screen, left to right: each has its light on the panel, and may have a
@@ -1038,7 +1038,7 @@ export function DeepGame() {
       history={
         <HouseHistory<DeepRecord>
           title={t("Last spins")}
-          help={t("Your newest Lantern Deep spins, with the free spins they gave. They're also in My money, as one Lantern Deep line for each day.")}
+          help={t("Your newest Fishin' Bonanza spins, with the free spins they gave. They're also in My money, as one Fishin' Bonanza line for each day.")}
           empty="No spins yet."
           rows={state.recent}
           describe={(round) => ({

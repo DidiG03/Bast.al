@@ -1,5 +1,5 @@
 /**
- * Lantern Deep's symbols, drawn in SVG, each in a 100 × 100 box: four sea creatures (the high symbols), four ship's
+ * Fishin' Bonanza's symbols, drawn in SVG, each in a 100 × 100 box: four sea creatures (the high symbols), four ship's
  * things on brass discs (the low ones), the anglerfish (the free spins' wild, whose lantern collects), the glowfish
  * (it carries a cash value, drawn by the page on a tag) and the giant clam (the scatter). No filters: Safari keeps
  * them smooth while the reels move.

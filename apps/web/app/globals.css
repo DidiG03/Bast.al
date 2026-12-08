@@ -23184,7 +23184,7 @@ button.reef-bar-field:disabled {
 }
 
 /* ============================================================
-   Twin Eclipse: a sky cabinet, warm on the Sun side, cool on the Moon side
+   Zeus Vs Hades Gods Of War 250: a sky cabinet, warm on the Sun side, cool on the Moon side
    ============================================================ */
 .slot-cabinet.is-eclipse {
   --ecl-a: #3a0d05;
@@ -23565,8 +23565,7 @@ button.reef-bar-field:disabled {
   outline-offset: 2px;
 }
 
-/* The side chooser, as the game opens: the "Choose volatility" screen (1920 by 1016) covering the whole game, cropped
-   at its edges where the game's shape differs, with an invisible button over each half (Olympus, the Moon, on the
+/* The side chooser, as the game opens: the "Choose volatility" screen (1920 by 1016) shown whole over the game, with an invisible button over each half (Olympus, the Moon, on the
    left; Hades, the Sun, on the right). */
 .ecl-side-chooser {
   position: absolute;
@@ -23581,13 +23580,24 @@ button.reef-bar-field:disabled {
   inset: 0;
 }
 
+/* The whole screen always shows (Zeus, Hades and both "Play in" labels): where the game's shape differs from the
+   screen's, a blurred, darkened copy of it fills the bands around it. The copy is a still picture, so the blur is cheap. */
+.ecl-side-chooser-screen::before {
+  content: "";
+  position: absolute;
+  inset: -40px;
+  background: url("/casino/eclipse/choose-side.webp") center / cover no-repeat;
+  filter: blur(28px) brightness(0.5);
+  pointer-events: none;
+}
+
 .ecl-side-chooser-screen video {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   pointer-events: none;
 }
 
@@ -25787,7 +25797,7 @@ button.reef-bar-field:disabled {
   background: #2b1150;
 }
 
-/* Twin Eclipse's reels are 5 rows high: 680 wide by 640, sized to fit the stage whichever runs out first. */
+/* Zeus Vs Hades Gods Of War 250's reels are 5 rows high: 680 wide by 640, sized to fit the stage whichever runs out first. */
 .slot-cabinet.is-eclipse .slot-stage.ecl-stage {
   align-items: center;
   min-height: 0;

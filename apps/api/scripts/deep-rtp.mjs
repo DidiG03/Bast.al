@@ -1,4 +1,4 @@
-// Lantern Deep's payout rate, by simulation: `node scripts/deep-rtp.mjs [rounds] [seed]` after `nest build` (it plays
+// Fishin' Bonanza's payout rate, by simulation: `node scripts/deep-rtp.mjs [rounds] [seed]` after `nest build` (it plays
 // the rules in dist/casino/deep.js, exactly as the API does). Each round is a paid spin with every free spin it gives.
 // Prints the payout rate with its standard error, how much of it paid spins and free spins make, how often free
 // spins come, how far the lamp meter gets and how often the treasure opens, and the biggest win.

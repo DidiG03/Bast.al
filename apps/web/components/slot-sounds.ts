@@ -116,7 +116,8 @@ function release() {
 const MUSIC_VOLUME = 0.55;
 let musicUrl: string | null = null;
 /** Where the track loops, in seconds, when it's an exact loop: the encoder pads the file's end, so its length isn't. */
-let musicLoop: number | undefined;
+/** Where the seamless loop starts in the track, and its exact length, in seconds; none plays the whole file. */
+let musicLoop: { start: number; length?: number } = { start: 0 };
 let musicSource: AudioBufferSourceNode | null = null;
 let musicGain: GainNode | null = null;
 const musicBuffers = new Map<string, Promise<AudioBuffer | null>>();
@@ -168,12 +169,16 @@ async function playMusic() {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
-    if (musicLoop !== undefined && musicLoop < buffer.duration) source.loopEnd = musicLoop;
+    const { start, length } = musicLoop;
+    if (length !== undefined && start + length <= buffer.duration) {
+      source.loopStart = start;
+      source.loopEnd = start + length;
+    }
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, ctx.currentTime);
     gain.gain.linearRampToValueAtTime(MUSIC_VOLUME, ctx.currentTime + 1.2);
     source.connect(gain).connect(out);
-    source.start();
+    source.start(0, length !== undefined ? start : 0);
     musicSource = source;
     musicGain = gain;
   } catch {
@@ -270,12 +275,14 @@ export const slotSound = {
   /**
    * A game's background music, looped while the game is open. It starts as the game opens, follows the
    * sound switch, and goes quiet in a background tab. `loopSeconds` is the loop's exact length, for a track
-   * cut to loop seamlessly.
+   * cut to loop seamlessly, and `loopStart` where in the file it begins (a track can carry a little of the
+   * loop's end before it and of its start after it, so the loop holds even if a browser decodes the file
+   * a few milliseconds early or late).
    */
-  startMusic(url: string, loopSeconds?: number) {
+  startMusic(url: string, loopSeconds?: number, loopStart = 0) {
     if (musicUrl !== url) stopMusicNow();
     musicUrl = url;
-    musicLoop = loopSeconds;
+    musicLoop = { start: loopStart, length: loopSeconds };
     // Straight away: the browser allows it once the Player has used the site (opening the game from the
     // lobby counts). If it doesn't (the game's address opened directly), the audio waits, suspended, and
     // the first tap or key press anywhere on the page wakes it.
@@ -313,10 +320,11 @@ export const slotSound = {
   },
 
   /**
-   * A recorded sound that can be cut short: plays it once and returns a stop that fades it out at once.
+   * A recorded sound that can be cut short: plays it once (or, given a loop, round that loop) and returns a
+   * stop that fades it out at once.
    * A stop before it has loaded means it never starts.
    */
-  startSample(url: string, volume = 0.9): () => void {
+  startSample(url: string, volume = 0.9, loop?: { start: number; length: number }): () => void {
     let stopped = false;
     let playing: { source: AudioBufferSourceNode; gain: GainNode; ctx: AudioContext } | null = null;
     const sound = ready();
@@ -327,6 +335,12 @@ export const slotSound = {
         try {
           const source = now.ctx.createBufferSource();
           source.buffer = buffer;
+          // A sound with a loop in it: it plays up to the loop's end, then round the loop until it's stopped.
+          if (loop && loop.start + loop.length <= buffer.duration) {
+            source.loop = true;
+            source.loopStart = loop.start;
+            source.loopEnd = loop.start + loop.length;
+          }
           const gain = now.ctx.createGain();
           gain.gain.value = volume;
           source.connect(gain).connect(now.out);

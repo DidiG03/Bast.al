@@ -31,6 +31,7 @@ const TITLES: Array<[string, string]> = [
   ["/dashboard/casino/eclipse", "Zeus Vs Hades Gods Of War 250"],
   ["/dashboard/casino/quarry", "Crystal Quarry"],
   ["/dashboard/casino/deep", "Fishin' Bonanza"],
+  ["/dashboard/casino/clov", "5 Clover Fire"],
   ["/dashboard/casino", msg("Casino")],
   ["/dashboard/money", msg("My money")],
   ["/dashboard/security", msg("My account")],

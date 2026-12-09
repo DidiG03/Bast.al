@@ -46,7 +46,7 @@ const NEW_GAMES: Array<[CasinoGame, string, string, string]> = [
 ];
 
 /** Crash, Baccarat, Hi-Lo, Money Wheel and Tower, in the lobby's order. */
-const HOUSE_KEYS = ["crash", "baccarat", "hilo", "wheel", "tower", "candy", "reef", "eclipse", "quarry", "deep"] as const;
+const HOUSE_KEYS = ["crash", "baccarat", "hilo", "wheel", "tower", "candy", "reef", "eclipse", "quarry", "deep", "clov"] as const;
 
 /** The games' names on the staff switches; the slots keep their own names. */
 const GAME_LABELS: Record<CasinoGame, string> = {
@@ -71,6 +71,7 @@ const GAME_LABELS: Record<CasinoGame, string> = {
   eclipse: "Zeus Vs Hades Gods Of War 250",
   quarry: "Crystal Quarry",
   deep: "Fishin' Bonanza",
+  clov: "5 Clover Fire",
 };
 
 /** The Player's lobby: one tile per game. */
@@ -165,6 +166,16 @@ function CasinoLobby() {
               </span>
               <span className="casino-tile-body">
                 <strong>Fishin' Bonanza</strong>
+              </span>
+            </Link>
+          ) : null}
+          {has("clov") ? (
+            <Link className="casino-tile is-clov has-cover" href="/dashboard/casino/clov">
+              <span className="casino-tile-art" aria-hidden="true">
+                <CoverArt src="/casino/clov/cover.jpg" fit="cover" position="50% 50%" />
+              </span>
+              <span className="casino-tile-body">
+                <strong>5 Clover Fire</strong>
               </span>
             </Link>
           ) : null}

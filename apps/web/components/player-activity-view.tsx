@@ -44,6 +44,7 @@ const GAME_NAMES: Record<CasinoGameKey, string> = {
   eclipse: "Zeus Vs Hades Gods Of War 250",
   quarry: "Crystal Quarry",
   deep: "Fishin' Bonanza",
+  clov: "5 Clover Fire",
 };
 
 export function PlayerActivityView({ data }: { data: PlayerActivity }) {

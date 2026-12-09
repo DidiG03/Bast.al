@@ -897,7 +897,7 @@ export type CasinoFreeSpins = { remaining: number; bet: number };
 /** Every Casino game, by the key its switches use (the API's CASINO_GAMES). */
 export type CasinoGame = "slot" | "book" | "roulette" | "blackjack" | "penalty" | "mines" | "plinko" | "dice" | "keno" | "coinflip" | "scratch" | HouseGameKey;
 /** Crash, Baccarat, Hi-Lo, Money Wheel, Tower and Sweet Bonanza 2500. */
-export type HouseGameKey = "crash" | "baccarat" | "hilo" | "wheel" | "tower" | "candy" | "reef" | "eclipse" | "quarry" | "deep";
+export type HouseGameKey = "crash" | "baccarat" | "hilo" | "wheel" | "tower" | "candy" | "reef" | "eclipse" | "quarry" | "deep" | "clov";
 
 export type CasinoState = {
   /** Why the slot can't be played (the Casino's reason, or the slot being off), or null. */
@@ -1772,6 +1772,36 @@ export type DeepState = HouseBasics<DeepRecord> & {
   };
 };
 export type DeepSpinResult = { id: string; balance: number; bet: number; cost: number; win: number; round: DeepRound };
+
+/** 5 Clover Fire's symbols, as the API names them: eight that pay on lines (best first), the clover (wild) and the two stars (scatters). */
+export type ClovPaying = "SEVEN" | "BELL" | "GRAPES" | "BANANA" | "STRAWBERRY" | "PLUM" | "ORANGE" | "CHERRY";
+export type ClovCell = ClovPaying | "CLOVER" | "STAR" | "BLUE_STAR";
+/** A line win: `count` in a row from the left, `win` in times the bet. */
+export type ClovLine = { line: number; symbol: ClovPaying; count: number; win: number };
+/** A star win: the cells (reel × 3 + row) that made it, `win` in times the bet. */
+export type ClovScatter = { symbol: "STAR" | "BLUE_STAR"; cells: number[]; win: number };
+/** A spin: the grid as it landed, the grid the wins count on (each clover grown to fill its reel), the reels that grew, and its wins in times the bet. */
+export type ClovRound = { win: number; landed: ClovCell[][]; grid: ClovCell[][]; grown: number[]; lines: ClovLine[]; scatters: ClovScatter[] };
+export type ClovRecord = { game: "clov"; win: number; grid?: ClovCell[][] };
+export type ClovState = HouseBasics<ClovRecord> & {
+  game: {
+    name: string;
+    bets: number[];
+    reels: number;
+    rows: number;
+    lines: number;
+    lineShapes: number[][];
+    paying: ClovPaying[];
+    /** For 2, 3, 4 and 5 in a row, in times the bet. */
+    linePays: Record<ClovPaying, [number, number, number, number]>;
+    starPays: Record<"3" | "4" | "5", number>;
+    blueStarPay: number;
+    wildReels: number[];
+    blueStarReels: number[];
+    payoutRate: number;
+  };
+};
+export type ClovSpinResult = { id: string; balance: number; bet: number; cost: number; win: number; round: ClovRound };
 
 export type BaccaratSide = "PLAYER" | "BANKER" | "TIE";
 export type BaccaratHand = { player: PlayingCard[]; banker: PlayingCard[]; playerTotal: number; bankerTotal: number; winner: BaccaratSide };

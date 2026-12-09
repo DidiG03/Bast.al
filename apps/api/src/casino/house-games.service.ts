@@ -5,6 +5,7 @@ import * as Baccarat from "./baccarat";
 import * as Candy from "./candy";
 import * as Crash from "./crash";
 import * as Deep from "./deep";
+import * as Clov from "./clov";
 import * as Eclipse from "./eclipse";
 import * as Hilo from "./hilo";
 import * as Quarry from "./quarry";
@@ -351,6 +352,48 @@ export class HouseGamesService {
     );
     const played = round as unknown as Eclipse.Round;
     return { id: result.id, balance: result.balance, bet, profile, mode, cost: result.stake, win: Eclipse.winCents(Math.round(bet * 100), played.win) / 100, round: Eclipse.record(played) };
+  }
+
+  // ——— 5 Clover Fire ———
+
+  async clovState(actor: Actor) {
+    const basics = await this.house.basics(actor, "clov", Clov.BETS);
+    return {
+      ...basics,
+      // The history only needs each round's win; the last round's grid rests on the reels as the game opens.
+      recent: basics.recent.map((row, index) => {
+        const round = row.round as { win?: number; grid?: Clov.Grid } | null;
+        return { ...row, round: round ? { game: "clov" as const, win: round.win ?? 0, ...(index === 0 && round.grid ? { grid: round.grid } : {}) } : null };
+      }),
+      game: {
+        name: Clov.GAME_NAME,
+        bets: Clov.BETS,
+        reels: Clov.REELS,
+        rows: Clov.ROWS,
+        lines: Clov.LINES,
+        lineShapes: Clov.LINE_SHAPES,
+        paying: Clov.PAYING,
+        /** Line wins for 2, 3, 4 and 5 in a row, in times the bet (a line bet is a fifth of it). */
+        linePays: Object.fromEntries(Object.entries(Clov.LINE_PAYS).map(([symbol, pays]) => [symbol, pays.map((pay) => (pay * Clov.LINE_BET) / Clov.UNIT)])),
+        /** The gold star's pays for 3, 4 and 5 anywhere, and the blue star's for all three, in times the bet. */
+        starPays: Clov.STAR_PAYS,
+        blueStarPay: Clov.BLUE_STAR_PAY,
+        wildReels: Clov.WILD_REELS,
+        blueStarReels: Clov.BLUE_STAR_REELS,
+        payoutRate: Clov.PAYOUT_RATE,
+      },
+    };
+  }
+
+  /** One paid spin, settled at once; the page plays it back from what this returns. */
+  async clovSpin(actor: Actor, bet: number) {
+    let round: Clov.Round | null = null;
+    const result = await this.house.instant(actor, "clov", bet, Clov.BETS, (betCents, draw) => {
+      round = Clov.play(draw);
+      return { payoutCents: Clov.winCents(betCents, round.win), record: { ...Clov.record(round), bet } };
+    });
+    const played = round as unknown as Clov.Round;
+    return { id: result.id, balance: result.balance, bet, cost: result.stake, win: Clov.winCents(Math.round(bet * 100), played.win) / 100, round: Clov.record(played) };
   }
 
   // ——— Baccarat ———

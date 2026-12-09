@@ -45,6 +45,9 @@ const nextConfig = {
               "child-src 'self' blob:",
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
+              // Games keep their clips in memory once loaded and play them from blob: addresses, which only the
+              // page's own scripts can make.
+              "media-src 'self' blob:",
               "font-src 'self' data:",
               "connect-src 'self' http://localhost:4000 https://clerk.shtatat.al https://*.protect.clerk.com:* https://clerk-telemetry.com https://*.clerk.accounts.dev https://*.clerk.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io",
               "frame-src 'self' https://sportscore.com https://*.sportscore.com https://clerk.shtatat.al https://*.clerk.accounts.dev https://*.clerk.com",

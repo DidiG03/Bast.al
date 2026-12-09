@@ -1,0 +1,1111 @@
+/* 5 Clover Fire: the cabinet is the clover clip, 16:9, with the gold reels centred on it. No painted fill around the picture. */
+
+.clov-cabinet {
+  position: relative;
+  width: 100%;
+  /* The page's fit hook sets a taller height. The clip decides the size instead. */
+  height: auto !important;
+  background: none;
+  color: #fff;
+}
+
+.clov-screen {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+}
+
+.clov-cabinet.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  height: 100% !important;
+  background: none;
+}
+
+.clov-cabinet.is-full .clov-screen,
+.clov-cabinet:fullscreen .clov-screen {
+  width: min(100%, calc(100vh * 16 / 9));
+  height: auto;
+  border-radius: 0;
+}
+
+.clov-cabinet:fullscreen {
+  width: 100%;
+  height: 100% !important;
+  display: grid;
+  place-items: center;
+  background: none;
+}
+
+.clov-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+}
+
+/* The reel frame sits in the middle of the clip and takes most of it. */
+.clov-reels {
+  position: absolute;
+  z-index: 1;
+  top: 48.5%;
+  left: 50%;
+  width: 68%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.clov-reels .clov-frame {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ——— The reels: one in each of the frame's clear windows, under the gold border ——— */
+
+.clov-reel-set {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.clov-reel {
+  position: absolute;
+  overflow: hidden;
+}
+
+.clov-strip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: grid;
+  grid-auto-rows: 1fr;
+  will-change: transform;
+}
+
+.clov-cell {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 7%;
+  transition: opacity 0.25s;
+}
+
+.clov-cell img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* A win: the other symbols fade back, the winning ones pulse. */
+/* The gold and blue stars are drawn 15% larger than the other symbols (their win clips match). `scale` rather
+   than transform, so it adds to the win animation's own movement instead of being replaced by it. */
+.clov-cell.is-star img {
+  scale: 1.15;
+}
+
+.clov-cell.is-dim {
+  opacity: 0.35;
+}
+
+.clov-cell.is-win img {
+  animation: clov-win 0.9s ease-in-out infinite;
+}
+
+/* A symbol with its own win clip: the clip fills the whole cell. */
+.clov-cell.has-clip {
+  position: relative;
+  padding: 0;
+}
+
+/* Out of the flow, so the clip's own size can't stretch its row. */
+.clov-cell-clip {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+/* The clover burst: drawn over the frame so its edges reach onto the reels either side. */
+.clov-cell.is-bursting img {
+  visibility: hidden;
+}
+
+.clov-burst {
+  position: absolute;
+  z-index: 3;
+  background-repeat: no-repeat;
+  background-size: 100% 1900%;
+  pointer-events: none;
+  animation: clov-burst 0.65s steps(18, jump-none) forwards;
+}
+
+@keyframes clov-burst {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 100%;
+  }
+}
+
+@keyframes clov-win {
+  50% {
+    transform: scale(1.1);
+  }
+}
+
+/* The middle clover grows: the reel glows gold, and each clover pops in. */
+.clov-cell.is-grow img {
+  animation: clov-grow 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+.clov-cell.is-grow[data-row="1"] img {
+  animation-delay: 0.08s;
+}
+
+.clov-cell.is-grow[data-row="2"] img {
+  animation-delay: 0.16s;
+}
+
+.clov-cell.is-grow.is-win img {
+  animation: clov-grow 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both, clov-win 0.9s ease-in-out 0.6s infinite;
+}
+
+@keyframes clov-grow {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+/* The line on show: over the reels' background but under the symbols, which come later at the same level. */
+.clov-line {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.clov-line polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.clov-line .clov-line-edge {
+  stroke: #3b2a06;
+  stroke-width: 8;
+}
+
+.clov-line .clov-line-body {
+  stroke: #b8862a;
+  stroke-width: 6;
+}
+
+.clov-line .clov-line-core {
+  stroke: #e9c45a;
+  stroke-width: 3.6;
+}
+
+.clov-line .clov-line-shine {
+  stroke: #fff4bf;
+  stroke-width: 1.4;
+}
+
+/* The amount the win on show pays, written on the last cell of its line. */
+/* A line's amount on its last symbol: heavy gold figures with a dark outline, like the big win's count. */
+.clov-amount {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  font-family: var(--clov-bigwin-font), "Arial Black", sans-serif;
+  font-size: 3.4cqw;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Two copies, one over the other: the thick dark outline behind, the gold face in front. */
+.clov-amount-back,
+.clov-amount-front {
+  grid-area: 1 / 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.clov-amount-back {
+  color: #6a2a02;
+  -webkit-text-stroke: 0.14em #6a2a02;
+  text-shadow: 0 0.05em 0.12em rgba(0, 0, 0, 0.55);
+}
+
+.clov-amount-front {
+  background: linear-gradient(180deg, #fffdf0 0%, #fff0a8 22%, #fcd34a 50%, #e8a21e 74%, #ffe98c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.03em #fff2b8;
+}
+
+/* Another line's winner while one line is on show: lit, but held back. */
+.clov-cell.is-other {
+  opacity: 0.5;
+}
+
+.clov-cell.is-other img {
+  animation: none;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .clov-cell.is-win img,
+  .clov-cell.is-grow img,
+  .clov-cell.is-grow.is-win img {
+    animation: none;
+  }
+}
+
+/* ——— The bar: balance, bet with − and +, the win, and what's happening ——— */
+
+.clov-bar {
+  position: absolute;
+  z-index: 3;
+  left: 1.4%;
+  bottom: 2.2%;
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(0.4rem, 1.2vw, 0.9rem);
+  max-width: 76%;
+}
+
+.clov-readout {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.05rem;
+  min-width: clamp(8.5rem, 14vw, 12.5rem);
+  padding: clamp(0.35rem, 0.8vw, 0.6rem) clamp(1rem, 2vw, 1.8rem);
+  border: 1.5px solid #8fd33a;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(6, 14, 4, 0.86), rgba(2, 6, 2, 0.92));
+  box-shadow: inset 0 1px 0 rgba(160, 230, 80, 0.12), 0 3px 8px rgba(0, 0, 0, 0.45);
+  font-family: var(--clov-readout-font), "Arial Narrow", sans-serif;
+  white-space: nowrap;
+}
+
+.clov-readout > span {
+  color: #9fdc3c;
+  font-size: clamp(0.78rem, 1.3vw, 1.12rem);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.clov-readout strong {
+  color: #fff;
+  font-size: clamp(1.05rem, 1.85vw, 1.55rem);
+  font-weight: 400;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The bet chip opens the stake panel. */
+button.clov-readout.is-bet {
+  margin: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+button.clov-readout.is-bet:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.clov-message {
+  align-self: center;
+  margin: 0;
+  color: #fff;
+  font-size: clamp(0.78rem, 1.3vw, 0.98rem);
+  font-weight: 700;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+.clov-spin:disabled,
+.clov-auto:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.clov-spin.is-playing:disabled {
+  opacity: 1;
+}
+
+.clov-spin.is-playing img {
+  animation: clov-turn 0.8s linear infinite;
+}
+
+@keyframes clov-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.clov-auto {
+  position: relative;
+}
+
+.clov-auto-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 800;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+/* ——— The paytable ——— */
+
+.clov-rules {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.clov-rules p {
+  margin: 0;
+}
+
+.clov-paytable {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clov-paytable li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.clov-paytable img {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  object-fit: contain;
+}
+
+.clov-paytable.is-special {
+  grid-template-columns: 1fr;
+}
+
+/* The gold border is opaque and the windows are clear. This sits under the border, inside it only. */
+.clov-reels-fill {
+  position: absolute;
+  z-index: 0;
+  inset: 1.6% 1.2%;
+  background: linear-gradient(
+    to bottom,
+    #011200 0%,
+    #011701 10%,
+    #011901 16%,
+    #021c03 24%,
+    #022203 32%,
+    #032703 40%,
+    #032e02 46%,
+    #043500 50%,
+    #032e02 54%,
+    #022d02 64%,
+    #022403 74%,
+    #021f01 84%,
+    #011702 92%,
+    #011200 100%
+  );
+}
+
+.clov-controls {
+  position: absolute;
+  z-index: 3;
+  right: 1.4%;
+  bottom: 2.2%;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.clov-spin,
+.clov-auto {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  line-height: 0;
+  box-shadow: none;
+}
+
+.clov-spin {
+  width: 6.75rem;
+}
+
+.clov-auto {
+  height: 3.7rem;
+}
+
+.clov-spin img,
+.clov-auto img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
+.clov-auto img {
+  width: auto;
+  height: 100%;
+}
+
+/* While the reels run, the spin button becomes the skip button: the same art, with a skip icon on its disc. */
+.clov-skip {
+  position: relative;
+  cursor: pointer;
+}
+
+.clov-skip svg {
+  position: absolute;
+  top: 51.7%;
+  left: 50.6%;
+  width: 31%;
+  height: 31%;
+  color: #fff;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.clov-spin:not(:disabled):active,
+.clov-auto:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.clov-top {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+}
+
+.clov-exit {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font-size: 1.6rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.clov-exit:hover {
+  background: rgba(0, 0, 0, 0.62);
+}
+
+.clov-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.clov-tool {
+  display: grid;
+  place-items: center;
+  height: 1.7rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  line-height: 0;
+}
+
+.clov-tool img {
+  display: block;
+  height: 1.55rem;
+  width: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
+.clov-tool:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+.clov-autoplay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+}
+
+.clov-logo {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  /* The reel frame's top edge: it is 68% of the screen wide, 1024×590, centred at 48.5%. */
+  /* A little over the gold border, so the glow sits on the frame. The art itself
+     is inset in the file, so the box is wider than the frame and the picture
+     lines up with the frame's ends. */
+  top: 15.2%;
+  width: 79%;
+  height: auto;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.clov-screen.is-auto .clov-bg,
+.clov-screen.is-auto .clov-reels,
+.clov-screen.is-auto .clov-logo,
+.clov-screen.is-auto .clov-top,
+.clov-screen.is-auto .clov-bar,
+.clov-screen.is-auto .clov-controls {
+  filter: blur(18px);
+}
+
+.clov-screen.is-auto .clov-bg {
+  transform: scale(1.08);
+}
+
+.clov-screen.is-auto .clov-reels {
+  transform: translate(-50%, -50%) scale(1.03);
+}
+
+.clov-autoplay-shade {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.clov-autoplay-panel {
+  position: relative;
+  z-index: 1;
+  width: min(40rem, 74%);
+}
+
+.clov-autoplay-title {
+  margin: 0 0 1.05rem;
+  color: #b6f23a;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-align: center;
+}
+
+.clov-autoplay-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  height: 3.35rem;
+  margin: 0 0 0.72rem;
+  padding: 0 1.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(14, 18, 10, 0.82), rgba(5, 8, 5, 0.88));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+}
+
+.clov-autoplay-row > span:first-child {
+  width: 7.2rem;
+  flex: none;
+}
+
+.clov-autoplay-value {
+  width: 3.1rem;
+  flex: none;
+  text-align: right;
+  letter-spacing: 0.06em;
+}
+
+.clov-autoplay-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  height: 1.15rem;
+  margin: 0 0.7rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.clov-autoplay-row input[type="range"]:focus {
+  outline: none;
+}
+
+.clov-autoplay-row input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #7dff32;
+}
+
+.clov-autoplay-row input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-top: -0.4rem;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.clov-autoplay-row input[type="range"]::-moz-range-track {
+  height: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: #7dff32;
+}
+
+.clov-autoplay-row input[type="range"]::-moz-range-thumb {
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.clov-autoplay-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem;
+  margin-top: 1.15rem;
+}
+
+.clov-autoplay-start,
+.clov-autoplay-close {
+  height: 3.25rem;
+  margin: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(14, 18, 10, 0.82), rgba(5, 8, 5, 0.88));
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.clov-autoplay-start {
+  border: 1.5px solid #9be63a;
+}
+
+.clov-autoplay-close {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.clov-autoplay-start:hover,
+.clov-autoplay-close:hover {
+  background: linear-gradient(180deg, rgba(24, 32, 16, 0.72), rgba(10, 16, 8, 0.82));
+}
+
+.casino-tile.is-clov {
+  background: #1a0604;
+}
+
+/* Stake panel: history, the stake with − and +, then confirm or cancel. */
+.clov-screen {
+  container-type: inline-size;
+}
+
+.clov-screen.is-staking .clov-bar {
+  filter: blur(18px);
+}
+
+.clov-stake {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  font-family: var(--clov-readout-font), "Arial Narrow", sans-serif;
+}
+
+.clov-stake-panel {
+  position: relative;
+  display: grid;
+  gap: 2.4cqw;
+  width: min(62cqw, 100%);
+}
+
+.clov-stake-card {
+  border-radius: 3cqw;
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.clov-stake-history {
+  display: grid;
+  gap: 1.4cqw;
+  padding: 2.6cqw 3.4cqw 2.8cqw;
+}
+
+.clov-stake-heading {
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+  margin: 0;
+  color: #9fdc3c;
+  font-size: 2.1cqw;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.clov-stake-heading svg {
+  width: 3.6cqw;
+  height: auto;
+}
+
+.clov-stake-note {
+  margin: 0;
+  color: #fff;
+  font-size: 1.9cqw;
+  line-height: 1.2;
+}
+
+.clov-stake-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3cqw;
+  padding: 0 3cqw;
+}
+
+.clov-stake-pill {
+  min-width: 0;
+  min-height: 0;
+  height: 6.2cqw;
+  padding: 0 1cqw;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(14, 20, 10, 0.92), rgba(4, 8, 3, 0.95));
+  box-shadow: 0 0.4cqw 0.8cqw rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-family: inherit;
+  font-size: 1.9cqw;
+  font-weight: 400;
+  line-height: 1;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.clov-stake-pill.is-on,
+.clov-stake-pill.is-confirm {
+  border-color: #8fd33a;
+}
+
+.clov-stake-pill:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The fill grows from the left with the stake, full at the top bet. */
+.clov-stake-step {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  padding: 2.4cqw 3.4cqw;
+}
+
+.clov-stake-step::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: var(--clov-fill, 0%);
+  background: rgba(120, 170, 40, 0.3);
+  transition: width 0.2s ease;
+}
+
+.clov-stake-round {
+  display: grid;
+  place-items: center;
+  width: 7.4cqw;
+  height: 7.4cqw;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0.4cqw 0.8cqw rgba(0, 0, 0, 0.5);
+  color: #fff;
+  cursor: pointer;
+}
+
+.clov-stake-round svg {
+  width: 45%;
+  height: 45%;
+}
+
+.clov-stake-round:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.clov-stake-amount {
+  display: grid;
+  justify-items: center;
+  gap: 0.4cqw;
+  line-height: 1;
+}
+
+.clov-stake-amount span {
+  color: #9fdc3c;
+  font-size: 2.1cqw;
+  text-transform: uppercase;
+}
+
+.clov-stake-amount strong {
+  color: #fff;
+  font-size: 4.4cqw;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.clov-stake-actions {
+  margin-top: 1.2cqw;
+}
+
+/* Phones: the screen is small, so the panel takes nearly all of it. */
+@container (max-width: 560px) {
+  .clov-stake-panel {
+    gap: 1.6cqw;
+    width: 94cqw;
+  }
+
+  .clov-stake-history {
+    gap: 1.2cqw;
+    padding: 2cqw 3cqw;
+  }
+
+  .clov-stake-heading,
+  .clov-stake-amount span {
+    font-size: 3.4cqw;
+  }
+
+  .clov-stake-heading svg {
+    width: 5.4cqw;
+  }
+
+  .clov-stake-note,
+  .clov-stake-pill {
+    font-size: 3.2cqw;
+  }
+
+  .clov-stake-pill {
+    height: 8.4cqw;
+  }
+
+  .clov-stake-step {
+    padding: 1.6cqw 3cqw;
+  }
+
+  .clov-stake-round {
+    width: 9.4cqw;
+    height: 9.4cqw;
+  }
+
+  .clov-stake-amount strong {
+    font-size: 6.4cqw;
+  }
+
+  .clov-stake-actions {
+    margin-top: 0;
+  }
+}
+
+/* ——— A big win: the amount counts up in large gold figures just under the reels, coins flying ——— */
+/* Sizes are in reel widths (the reels are 68% of the screen's width): figures 12% of the reels wide-high,
+   coins 8%, as in the game's recording. */
+
+.clov-bigwin {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  pointer-events: none;
+}
+
+.clov-bigwin-amount {
+  position: absolute;
+  top: 108%;
+  left: 50%;
+  display: grid;
+  font-family: var(--clov-bigwin-font), "Arial Black", sans-serif;
+  font-size: 11.4cqw;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  animation: clov-bigwin-in 0.4s ease-out both;
+}
+
+/* Two copies of the figures, one over the other: a thick dark outline behind, the gold face in front. */
+.clov-bigwin-back,
+.clov-bigwin-front {
+  grid-area: 1 / 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.clov-bigwin-back {
+  color: #5a1d02;
+  -webkit-text-stroke: 0.13em #5a1d02;
+  text-shadow: 0 0.05em 0.1em rgba(0, 0, 0, 0.55);
+}
+
+.clov-bigwin-front {
+  background: linear-gradient(180deg, #fffdf0 0%, #fff0a8 22%, #fcd34a 50%, #e8a21e 74%, #ffe98c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.025em #fff2b8;
+}
+
+/* In front of the figures, as the coins fall through them. */
+.clov-bigwin-coins {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  perspective: 40cqw;
+}
+
+.clov-bigwin-coin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6cqw;
+  height: 6cqw;
+  margin: -3cqw 0 0 -3cqw;
+  opacity: 0;
+  transform-style: preserve-3d;
+}
+
+.clov-bigwin-coin img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes clov-bigwin-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ——— Phones: the game plays sideways only ——— */
+
+/* Upright: only the turn-sideways screen (the site's own .slot-rotate), no cabinet. */
+@media (orientation: portrait) and (max-width: 600px) {
+  .clov-rotate {
+    display: grid;
+  }
+
+  .clov-cabinet {
+    display: none;
+  }
+}
+
+/* Sideways: the cabinet takes the whole screen over the site's bars, the 16:9 picture as big as fits,
+   clear of a notch, on the game's own dark green. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .clov-cabinet {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    display: grid;
+    place-items: center;
+    height: 100% !important;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: #041004;
+  }
+
+  .clov-screen {
+    width: min(100%, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9));
+    border-radius: 0;
+  }
+  /* The autoplay panel, tighter, so it fits the short screen. */
+  .clov-autoplay-title {
+    margin-bottom: 0.5rem;
+  }
+
+  .clov-autoplay-row {
+    height: 2.6rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .clov-autoplay-actions {
+    margin-top: 0.6rem;
+  }
+
+  .clov-autoplay-start,
+  .clov-autoplay-close {
+    height: 2.6rem;
+  }
+}

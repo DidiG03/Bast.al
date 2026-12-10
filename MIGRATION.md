@@ -127,7 +127,7 @@ The live stream is proxied with `fetch` and streamed through. `node:http` / `nod
 
 On Railway, `REALTIME_STREAM_MS` defaults to `50000` so a Vercel function would not be killed at 60 s and show as a browser error (`apps/api/src/realtime/realtime.controller.ts`). Once Vercel is no longer in front, set `REALTIME_STREAM_MS=240000` on the API. Browsers then reconnect every 4 minutes instead of every 50 seconds. Leave it at 50 s until the cut-over, or Vercel will keep cutting the longer stream.
 
-A clean recycle of that stream no longer refetches the whole dashboard. A stall, an error, or returning to a hidden tab still does.
+Every reconnect, including that timed close, still refetches. The API does not replay events published in the gap, so skipping that refetch would leave a balance, a bet, or a notification stale.
 
 Signed client IP/geo uses `cf-connecting-ip` and `request.cf`, then the old Vercel headers. Country is on `CF-IPCountry` by default. For city and region on server-rendered calls, turn on the Cloudflare managed transform "Add visitor location headers", or rely on `request.cf` (the proxy and server components both read it when the Worker context is present).
 

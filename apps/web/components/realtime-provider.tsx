@@ -41,11 +41,9 @@ const HIDDEN_CLOSE_MS = 60_000;
  * Holds one live stream per tab for the signed-in account and hands its
  * events to `useRealtime` subscribers. Pages still load their data on mount,
  * so if the stream can't connect everything keeps working as before; it just
- * isn't live. The stream reconnects on its own. The API closes a healthy
- * stream on a timer (50s by default) and the next one opens at once; that
- * recycle does not refetch, because nothing was missing. A stall, an error,
- * or coming back to a hidden tab does refetch: events sent while it was
- * actually down are lost.
+ * isn't live. The stream reconnects on its own. The API does not replay
+ * events sent while no stream was open, so every reconnect, including the
+ * API's timed close, tells subscribers to refetch.
  */
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const { getToken } = useAuth();
@@ -63,8 +61,6 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     let retryTimer: number | undefined;
     let failures = 0;
     let connectedBefore = false;
-    /** The last stream ended because the API closed it, not because it failed. The next open is not a resync. */
-    let recycleWithoutResync = false;
 
     async function connect() {
       window.clearTimeout(retryTimer);
@@ -72,7 +68,6 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       const mine = new AbortController();
       controller = mine;
       let stalled = false;
-      let cleanEnd = false;
       let heard = Date.now();
       const watchdog = window.setInterval(() => {
         if (Date.now() - heard < STALL_MS) return;
@@ -108,10 +103,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         let buffer = "";
         while (!stopped) {
           const chunk = await reader.read();
-          if (chunk.done) {
-            cleanEnd = true;
-            break;
-          }
+          if (chunk.done) break;
           heard = Date.now();
           buffer += decoder
             .decode(chunk.value, { stream: true })
@@ -122,8 +114,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
             const { type, data } = parseFrame(frame);
             if (type === "ready") {
               failures = 0;
-              if (connectedBefore && !recycleWithoutResync) emit({ type: "resync" });
-              recycleWithoutResync = false;
+              if (connectedBefore) emit({ type: "resync" });
               connectedBefore = true;
             } else if (type && type !== "ping" && data) {
               try {
@@ -135,7 +126,6 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           }
         }
       } catch {
-        cleanEnd = false;
         // Aborted because a newer connect took over: that one carries on, so this one schedules nothing.
         // Retrying here too would abort the new stream, whose retry would abort the next, for ever.
         // A stream the watchdog dropped for going silent is the exception: it's opened again below.
@@ -147,9 +137,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
       window.clearInterval(watchdog);
       if (stopped || controller !== mine) return;
-      recycleWithoutResync = cleanEnd;
       // The API closes each stream on a timer (50s unless REALTIME_STREAM_MS is
-      // raised). A clean end reconnects at once and does not refetch; errors back off.
+      // raised). A clean end reconnects at once and still refetches, because
+      // anything published in the gap is not replayed; errors back off.
       const delay =
         failures === 0
           ? 0
@@ -159,7 +149,6 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
     const reconnectNow = () => {
       failures = 0;
-      recycleWithoutResync = false;
       connect();
     };
     // A tab left in the background closes its stream after a while (the browser otherwise logs the stale HTTP/2 stream as
@@ -246,7 +235,7 @@ export function RealtimeRefresh() {
     if (event.type !== "balance.changed" && event.type !== "bets.changed" && event.type !== "resync") return;
     // Every spin changes the balance. The games and the balance chip follow it live, and a whole
     // server render of the dashboard each time would stutter the reels, so in the casino it waits.
-    // So does a resync (a stream that actually dropped) and a sports bet's change:
+    // So does a resync (the live stream reconnects about once a minute) and a sports bet's change:
     // nothing in a game needs them, and the refresh runs on the way out.
     if (inCasino) {
       owed.current = true;

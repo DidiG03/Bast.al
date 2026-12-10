@@ -41,8 +41,9 @@ const HIDDEN_CLOSE_MS = 60_000;
  * Holds one live stream per tab for the signed-in account and hands its
  * events to `useRealtime` subscribers. Pages still load their data on mount,
  * so if the stream can't connect everything keeps working as before; it just
- * isn't live. The stream reconnects on its own, and because events sent while
- * it was down are lost, every reconnect tells subscribers to refetch.
+ * isn't live. The stream reconnects on its own. The API does not replay
+ * events sent while no stream was open, so every reconnect, including the
+ * API's timed close, tells subscribers to refetch.
  */
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const { getToken } = useAuth();
@@ -136,8 +137,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
       window.clearInterval(watchdog);
       if (stopped || controller !== mine) return;
-      // The server closes each stream after a few minutes on purpose, so a
-      // clean end reconnects at once; errors back off.
+      // The API closes each stream on a timer (50s unless REALTIME_STREAM_MS is
+      // raised). A clean end reconnects at once and still refetches, because
+      // anything published in the gap is not replayed; errors back off.
       const delay =
         failures === 0
           ? 0

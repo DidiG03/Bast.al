@@ -165,7 +165,7 @@ function CasinoLobby() {
                 <CoverArt src="/casino/lantern-deep.webp?v=3" fit="cover" position="50% 50%" />
               </span>
               <span className="casino-tile-body">
-                <strong>Fishin' Bonanza</strong>
+                <strong>{"Fishin' Bonanza"}</strong>
               </span>
             </Link>
           ) : null}

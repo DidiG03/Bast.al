@@ -23,7 +23,7 @@ export type LiveHealthData = {
   };
 };
 
-const REFRESH_MS = 60_000;
+const REFRESH_MS = 120_000;
 
 /**
  * Super Admin: how much of the live board stays open, how long pauses after
@@ -44,10 +44,16 @@ export function LiveHealth() {
       if (!cancelled) setData(next);
     };
     void load().catch(() => undefined);
-    const timer = window.setInterval(() => void load().catch(() => undefined), REFRESH_MS);
+    const tick = () => {
+      if (document.visibilityState === "hidden") return;
+      void load().catch(() => undefined);
+    };
+    const timer = window.setInterval(tick, REFRESH_MS);
+    document.addEventListener("visibilitychange", tick);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
     };
   }, [getToken, days]);
   return data ? <LiveHealthView data={data} days={days} onDays={setDays} /> : null;

@@ -325,7 +325,7 @@ export function MatchStatsPanel({
   useEffect(() => {
     void load();
   }, [load]);
-  usePolling(() => void load(), 20_000, live || data?.status === "LIVE");
+  usePolling(() => void load(), 45_000, live || data?.status === "LIVE");
   const [homeName, awayName] = teamNames(name, t);
 
   if (!data) {

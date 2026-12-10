@@ -2,7 +2,7 @@
 
 `apps/web` (shtatat.al) leaves Vercel and runs on Cloudflare Workers through the OpenNext adapter (`@opennextjs/cloudflare`). `apps/api` stays on Railway with Postgres, Redis, and BullMQ. Do not deploy from this repo until the steps below are done by someone with the Cloudflare and Railway accounts. No secrets belong in git.
 
-The owner accepts downtime while nameservers move.
+DNS cutover is done (10 Dec 2026, 13:34 London). `shtatat.al` and `www.shtatat.al` are custom domains on the `bastal-web` Worker.
 
 ## What is already in the repo
 
@@ -91,12 +91,9 @@ Clerk is separate. In the Clerk dashboard, allow `https://www.shtatat.al` (and a
 
 ## Domains and DNS
 
-`shtatat.al` is registered at [host.al](https://host.al/en/). Nameservers today are `ns1.vercel-dns.com` and `ns2.vercel-dns.com`.
+DNS cutover is done. `shtatat.al` is registered at [host.al](https://host.al/en/). Nameservers were switched there from `ns1.vercel-dns.com` and `ns2.vercel-dns.com` to the two Cloudflare assigned. On 10 Dec 2026 at 13:34 London time, `www.shtatat.al` and `shtatat.al` were attached to the `bastal-web` Worker as custom domains through the Cloudflare API, and both are serving. `apps/web/wrangler.jsonc` lists those routes with `"custom_domain": true`.
 
-1. Add the zone `shtatat.al` to the same Cloudflare account as the Worker. Cloudflare shows two assigned nameservers (they are specific to the account; do not guess them).
-2. Recreate the records below in that zone **before** switching nameservers, or mail and Clerk break as soon as DNS moves.
-3. In the host.al control panel, replace `ns1.vercel-dns.com` and `ns2.vercel-dns.com` with those two Cloudflare nameservers. This is the cut-over. Resolution fails until the new nameservers answer, which is the accepted downtime.
-4. Remove the old Vercel records for the site itself (the apex A/ALIAS and the `www` CNAME to Vercel). Do not proxy the Clerk records.
+The apex and `www` must not exist as separate A records. Cloudflare error 100117 means a DNS record for that host already exists. The custom domain creates the record itself, so delete any leftover apex A/ALIAS or `www` CNAME (the old Vercel ones) rather than adding another.
 
 Clerk CNAMEs, all **DNS only** (grey cloud):
 
@@ -108,12 +105,7 @@ Clerk CNAMEs, all **DNS only** (grey cloud):
 | `clk2._domainkey` | `dkim2.l881ac0l21jw.clerk.services` |
 | `clkmail` | `mail.l881ac0l21jw.clerk.services` |
 
-Then attach the hostnames to the Worker. In `apps/web/wrangler.jsonc`, uncomment the `routes` block and deploy, or add both as custom domains in the dashboard:
-
-- `www.shtatat.al`
-- `shtatat.al`
-
-Custom domains only succeed after the zone is on this account. Attaching them creates proxied (orange-cloud) DNS for those two names. Do that after step 3, not before.
+Those two hostnames are already attached. Do not add a second A or CNAME for `shtatat.al` or `www` next to the custom domains.
 
 ### Apex to www (308)
 
@@ -125,7 +117,7 @@ A Cloudflare Redirect Rule does the same job before the request hits the Worker,
 
 The live stream is proxied with `fetch` and streamed through. `node:http` / `node:https` are not a working outbound client on workerd, and the API already ends the stream well inside Node's fetch timeout (a ping every 15 s). `maxDuration` on the route is a Vercel hint; Workers ignore it. HTTP Workers have no wall-clock limit while the browser stays connected.
 
-On Railway, `REALTIME_STREAM_MS` defaults to `50000` so a Vercel function would not be killed at 60 s and show as a browser error (`apps/api/src/realtime/realtime.controller.ts`). Once Vercel is no longer in front, set `REALTIME_STREAM_MS=240000` on the API. Browsers then reconnect every 4 minutes instead of every 50 seconds. Leave it at 50 s until the cut-over, or Vercel will keep cutting the longer stream.
+On Railway, `REALTIME_STREAM_MS` defaults to `50000` so a Vercel function would not be killed at 60 s and show as a browser error (`apps/api/src/realtime/realtime.controller.ts`). DNS now points at the Worker, so set `REALTIME_STREAM_MS=240000` on the API. Browsers then reconnect every 4 minutes instead of every 50 seconds.
 
 Every reconnect, including that timed close, still refetches. The API does not replay events published in the gap, so skipping that refetch would leave a balance, a bet, or a notification stale.
 

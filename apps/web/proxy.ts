@@ -19,7 +19,13 @@ export default clerkMiddleware(async (auth, request) => {
     if (!userId) return NextResponse.json({ message: "Your session needs refreshing. Try again." }, { status: 401, headers: { "cache-control": "no-store" } });
     return;
   }
-  await auth.protect();
+  // Not auth.protect(): signed out, it redirects only requests it takes for a page (Accept: text/html,
+  // Sec-Fetch-Dest: document, or Next's patched fetch holding a page in that isolate) and answers the rest
+  // with notFound(). On Workers that guess differed between requests and isolates, so /dashboard was sometimes
+  // our 404 page. Every signed-out request for a protected page goes to sign-in (redirectToSignIn throws; Clerk
+  // answers it with a 307 to /sign-in?redirect_url=...).
+  const { userId, sessionStatus, redirectToSignIn } = await auth();
+  if (!userId || sessionStatus === "pending") return redirectToSignIn({ returnBackUrl: request.url });
 });
 
 export const config = {

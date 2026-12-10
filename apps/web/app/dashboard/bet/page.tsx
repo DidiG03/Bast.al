@@ -1865,7 +1865,7 @@ const lineMovedText = (reason: string | undefined) => LINE_MOVED[(reason ?? "").
 function PauseBanner({ pause }: { pause: MarketPause }) {
   const { t, tn, ts } = useI18n();
   const [listed, setListed] = useState(false);
-  const until = useOnlyEarlier(new Date(pause.until).getTime(), pause.reason) ?? 0;
+  const until = useOnlyEarlier(finiteTime(pause.until), pause.reason);
   // Read on the device after it's drawn (never on the server), then every second.
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
@@ -1873,31 +1873,38 @@ function PauseBanner({ pause }: { pause: MarketPause }) {
     const timer = window.setInterval(() => setNow(serverNow()), 1_000);
     return () => window.clearInterval(timer);
   }, []);
-  const seconds = now === null ? null : Math.max(0, Math.ceil((until - now) / 1000));
+  const seconds = secondsLeft(until, now);
   // Every name when tapped open (or when there are only a few); otherwise the first few and "and N more" to tap.
-  const shown = listed ? pause.markets : pause.markets.slice(0, BANNER_NAMED);
+  // A blank name is left out, so the sentence never reads "Paused: ." or ", ,".
+  const markets = (pause.markets ?? []).filter((name) => typeof name === "string" && name.trim() !== "");
+  const shown = listed ? markets : markets.slice(0, BANNER_NAMED);
   const names = shown.map((name) => ts(name)).join(", ");
-  const others = pause.count - shown.length;
-  const canList = !listed && pause.markets.length > shown.length;
-  const more = others > 0 ? tn(others, "and {count} more market", "and {count} more markets") : "";
+  const others = Math.max(0, (Number.isFinite(pause.count) ? pause.count : markets.length) - shown.length);
+  const canList = !listed && markets.length > shown.length;
+  // With no names before it, "3 more markets" alone would be wrong: say "3 markets".
+  const more = others > 0 ? (names ? tn(others, "and {count} more market", "and {count} more markets") : tn(others, "{count} market", "{count} markets")) : "";
   return (
     <p className={`bet-paused bm-note bm-pause${pause.reason === "goal" ? " is-goal" : ""}`} role="status">
       <strong>{t(PAUSE_REASON[pause.reason] ?? PAUSE_REASON.swing)}</strong>
-      {" · "}
-      {t("Paused:")} {names}
-      {others > 0 ? (
+      {names || more ? (
         <>
-          {" "}
-          {canList ? (
-            <button type="button" className="text-button bm-pause-more" aria-expanded={false} onClick={() => setListed(true)}>
-              {more}
-            </button>
-          ) : (
-            more
-          )}
+          {" · "}
+          {t("Paused:")} {names}
+          {more ? (
+            <>
+              {names ? " " : null}
+              {canList ? (
+                <button type="button" className="text-button bm-pause-more" aria-expanded={false} onClick={() => setListed(true)}>
+                  {more}
+                </button>
+              ) : (
+                more
+              )}
+            </>
+          ) : null}
+          .
         </>
-      ) : null}
-      .{" "}
+      ) : null}{" "}
       {seconds === null ? null : (
         <span className="bm-pause-time">{seconds === 0 ? t("Waiting for new prices…") : pause.exact ? t("Back in {seconds} s.", { seconds }) : t("Back within {seconds} s.", { seconds })}</span>
       )}
@@ -1909,6 +1916,20 @@ function PauseBanner({ pause }: { pause: MarketPause }) {
       ) : null}
     </p>
   );
+}
+
+/** A pause's end as a time, or null when it's missing or not a date (so no countdown reads "NaN s" or " s"). */
+function finiteTime(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const time = Date.parse(iso);
+  return Number.isFinite(time) ? time : null;
+}
+
+/** Whole seconds until `until`, or null while either moment isn't known. */
+function secondsLeft(until: number | null, now: number | null): number | null {
+  if (until === null || now === null) return null;
+  const seconds = Math.max(0, Math.ceil((until - now) / 1000));
+  return Number.isFinite(seconds) ? seconds : null;
 }
 
 /**
@@ -1947,7 +1968,7 @@ function pauseRefusal(message: string): "goal" | "pause" | null {
  */
 function SlipPauseNote({ pause }: { pause: { reason: string; until: string | null } | null }) {
   const { t } = useI18n();
-  const until = useOnlyEarlier(pause?.until ? Date.parse(pause.until) : null, pause?.reason ?? "");
+  const until = useOnlyEarlier(finiteTime(pause?.until), pause?.reason ?? "");
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     if (until === null) return;
@@ -1965,7 +1986,7 @@ function SlipPauseNote({ pause }: { pause: { reason: string; until: string | nul
       : reason === "suspended" || reason === ""
         ? t("The bookmaker has this market on hold.")
         : t(PAUSE_REASON[reason] ?? PAUSE_REASON.swing);
-  const seconds = until !== null && now !== null ? Math.max(0, Math.ceil((until - now) / 1000)) : null;
+  const seconds = secondsLeft(until, now);
   return (
     <p className="bet-slip-flag" role="status">
       {t("Paused")} · {why}

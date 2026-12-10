@@ -184,6 +184,8 @@ export const betting: Record<string, string> = {
   "Loading": "Duke u ngarkuar",
   "Loading matches": "Duke ngarkuar ndeshjet",
   "Loading your bets": "Duke ngarkuar bastet e tua",
+  "{count} market": "{count} treg",
+  "{count} markets": "{count} tregje",
   "{count} more market": "{count} treg tjetër",
   "{count} more markets": "{count} tregje të tjera",
   market: "treg",

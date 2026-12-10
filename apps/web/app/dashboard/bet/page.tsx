@@ -540,13 +540,13 @@ function BetPage() {
     };
   }, []);
 
-  // Prices move and matches kick off: everything every minute. Live prices are
+  // Prices move and matches kick off: everything every two minutes. Live prices are
   // pushed as they're saved (odds.live); the live matches are also fetched every
-  // 30 seconds in case a push was missed. Not while the page is out of sight.
-  usePolling(() => void refreshAll().catch(() => undefined), 60_000, tab === "matches" && listed);
-  usePolling(() => void refreshAll("live").catch(() => undefined), 30_000, tab === "matches" && listed && hasLive);
+  // 45 seconds in case a push was missed. Not while the page is out of sight.
+  usePolling(() => void refreshAll().catch(() => undefined), 120_000, tab === "matches" && listed);
+  usePolling(() => void refreshAll("live").catch(() => undefined), 45_000, tab === "matches" && listed && hasLive);
   // Races have no prices to follow, but a race pick on the slip closes a minute before the start.
-  usePolling(() => void refreshSlip().catch(() => undefined), 30_000, tab === "matches" && sport === "greyhounds" && slip.some((item) => item.sp));
+  usePolling(() => void refreshSlip().catch(() => undefined), 45_000, tab === "matches" && sport === "greyhounds" && slip.some((item) => item.sp));
   // A paused live pick is checked again every few seconds, so it comes back on its own when its market reopens
   // (at its new price, for the Player to accept) or offers the line that replaced it.
   usePolling(() => void refreshSlip().catch(() => undefined), SLIP_PAUSED_RECHECK_MS, slip.some((item) => item.live && item.paused && !item.closed));
@@ -1780,8 +1780,8 @@ function finishedNow(event: OddsEvent): boolean {
 }
 
 /** Why a live match isn't taking bets, in words a Player understands. */
-/** How often a paused live pick on the slip is checked again. */
-const SLIP_PAUSED_RECHECK_MS = 5_000;
+/** How often a paused live pick on the slip is checked again, if a live push didn't already reopen it. */
+const SLIP_PAUSED_RECHECK_MS = 15_000;
 
 const PAUSE_TEXT: Record<string, string> = {
   late: msg("Live betting has closed for the last minutes of this match."),
@@ -2116,9 +2116,17 @@ function BetSlip({
       return;
     }
     void loadPlanned().catch(() => undefined);
-    // A match turns busy (a goal) or quiet again: asked again now and then.
-    const timer = window.setInterval(() => void loadPlanned().catch(() => undefined), 20_000);
-    return () => window.clearInterval(timer);
+    // A match turns busy (a goal) or quiet again: asked again now and then, not while the tab is hidden.
+    const tick = () => {
+      if (document.visibilityState === "hidden") return;
+      void loadPlanned().catch(() => undefined);
+    };
+    const timer = window.setInterval(tick, 40_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, [liveKey, loadPlanned]);
   /** Seconds a live slip takes: the wait, and about a second for the checks after it. */
   const liveSeconds = planned?.live ? Math.ceil((planned.waitMs + CHECK_TYPICAL_MS) / 1000) : null;
@@ -2760,7 +2768,7 @@ function MyBetsList({ status, version, onAgain }: { status: "open" | "settled"; 
     };
   }, [getToken, status, version, toast, t, seenKey]);
 
-  // While a match on an open bet is live, its score and match updates refresh every 20 seconds.
+  // While a match on an open bet is live, its score and match updates refresh every 40 seconds.
   const loaded = [...(data?.bets ?? []), ...more];
   const watching = status === "open" && loaded.some((bet) => bet.event?.status === "LIVE" || bet.legs.some((leg) => leg.event.status === "LIVE"));
   usePolling(
@@ -2775,7 +2783,7 @@ function MyBetsList({ status, version, onAgain }: { status: "open" | "settled"; 
         const fresh = new Map(next.bets.map((bet) => [bet.id, bet]));
         setMore((list) => list.map((bet) => fresh.get(bet.id) ?? bet));
       })().catch(() => undefined),
-    20_000,
+    40_000,
     watching,
   );
 

@@ -14,6 +14,10 @@ const nextConfig = {
   // Short and old addresses still in links, bookmarks and old notifications.
   async redirects() {
     return [
+      // Apex → www. Both hostnames are attached to the same Worker (see MIGRATION.md).
+      // permanent is a 308. Local and preview hosts do not match, so they are left alone.
+      { source: "/", has: [{ type: "host", value: "shtatat.al" }], destination: "https://www.shtatat.al/", permanent: true },
+      { source: "/:path+", has: [{ type: "host", value: "shtatat.al" }], destination: "https://www.shtatat.al/:path+", permanent: true },
       { source: "/casino", destination: "/dashboard/casino", permanent: false },
       // Game pages only (/casino/mines): the casino's pictures live under /casino/ in public/ and must not be redirected.
       { source: "/casino/:game([a-z-]+)", destination: "/dashboard/casino/:game", permanent: false },

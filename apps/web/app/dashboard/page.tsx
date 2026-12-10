@@ -787,7 +787,7 @@ async function PlayerHome({ me, token }: { me: MeResponse; token: string }) {
       {blocked ? <ToastOnMount kind="warning" message={blocked} /> : null}
       {me.parent ? null : <ToastOnMount kind="warning" message={t("Not yet assigned to a Manager or Owner.")} />}
 
-      {me.parent && !blocked ? <RefreshEvery ms={60_000} /> : null}
+      {me.parent && !blocked ? <RefreshEvery ms={120_000} /> : null}
       {me.parent && !blocked ? (
         <Link href="/dashboard/bet?day=live" className="player-live-banner" aria-label={t("Open live matches")}>
           {/* Decorative promo: the label is on the link; the picture already carries the Albanian copy. */}

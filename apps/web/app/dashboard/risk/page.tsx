@@ -71,8 +71,8 @@ export default function RiskPage() {
     });
   }, [ready, load, toast, t]);
 
-  // Scores and new bets change the picture; refresh every 30 seconds while the page is on screen.
-  usePolling(() => void load().catch(() => undefined), 30_000, ready);
+  // Scores and new bets change the picture; refresh every minute while the page is on screen.
+  usePolling(() => void load().catch(() => undefined), 60_000, ready);
 
   useRealtime((event) => {
     if (ready && event.type === "resync") void load().catch(() => undefined);

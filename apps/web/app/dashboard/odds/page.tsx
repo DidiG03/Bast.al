@@ -140,8 +140,8 @@ export default function OddsPage() {
     });
   }, [load, toast, t]);
 
-  // Live scores change every few seconds at the source; refresh the Live tab every 30 while it's on screen.
-  usePolling(() => void load().catch(() => undefined), 30_000, filter === "live");
+  // Live scores change at the source; refresh the Live tab every minute while it's on screen.
+  usePolling(() => void load().catch(() => undefined), 60_000, filter === "live");
 
   /** Runs a change, reloads, and says whether it worked. */
   async function run(action: (token: string) => Promise<unknown>, success?: string): Promise<boolean> {

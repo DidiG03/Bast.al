@@ -1,0 +1,40 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "bastal-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": [
+    "nodejs_compat",
+    // Outbound fetch (the Railway API) must stay on the public internet.
+    "global_fetch_strictly_public"
+  ],
+  "upload_source_maps": true,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "bastal-web"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  }
+  // Custom domains go on after the shtatat.al zone is in this account.
+  // Uncomment, then deploy (see MIGRATION.md). Deploying them earlier fails
+  // because the zone is still on Vercel nameservers.
+  // "routes": [
+  //   { "pattern": "www.shtatat.al", "custom_domain": true },
+  //   { "pattern": "shtatat.al", "custom_domain": true }
+  // ]
+}

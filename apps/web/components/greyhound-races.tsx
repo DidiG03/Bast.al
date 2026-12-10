@@ -172,7 +172,7 @@ export function GreyhoundRaces({ selected, onPick, active }: { selected: Set<str
   useEffect(() => {
     if (active) load().catch(() => setFailed(true));
   }, [active, load]);
-  usePolling(() => void load().catch(() => undefined), 60_000, active);
+  usePolling(() => void load().catch(() => undefined), 120_000, active);
 
   // A race closes a minute before its start: the list is asked again right then.
   useEffect(() => {

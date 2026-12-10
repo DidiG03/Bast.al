@@ -1,6 +1,4 @@
 import { createHmac, randomBytes } from "crypto";
-import { request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import { signedClientHeaders } from "../../../../lib/client-signature";
@@ -8,7 +6,10 @@ import { signedClientHeaders } from "../../../../lib/client-signature";
 const UPSTREAM = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 /** The longest the API gets to answer. A live bet takes under 40 seconds at most; past this something is stuck. */
 const UPSTREAM_TIMEOUT_MS = 55_000;
-/** How long the host may run this function: a live bet and a live-updates stream (which the API ends after 50 s) both fit. */
+/**
+ * Vercel reads this (a live bet and the live stream, which the API ends after 50 s, both fit).
+ * Cloudflare Workers ignores it: a streaming response is limited by CPU time, not this number.
+ */
 export const maxDuration = 60;
 
 /**
@@ -86,7 +87,10 @@ async function proxy(request: NextRequest, parts: string[]) {
   const ifNoneMatch = request.headers.get("if-none-match");
   if (ifNoneMatch && method === "GET") headers["if-none-match"] = ifNoneMatch;
 
-  const forwardedFor = request.headers.get("x-forwarded-for");
+  // Cloudflare sets cf-connecting-ip and a client cannot spoof it. The leftmost
+  // x-forwarded-for value can be. Nest only trusts this header from a private
+  // peer; the signed client header below is what it believes in production.
+  const forwardedFor = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for");
   if (forwardedFor) headers["x-forwarded-for"] = forwardedFor;
 
   const userAgent = request.headers.get("user-agent");
@@ -98,11 +102,11 @@ async function proxy(request: NextRequest, parts: string[]) {
     Object.assign(headers, sign({ secret, method, path: targetPath, body: bodyText }));
   }
 
-  // SSE connections are meant to stay open indefinitely, but Node's global
-  // `fetch` (undici) enforces a hard ~300s timeout on reading a response body
-  // regardless of activity, which kills long-lived streams with a 500 every
-  // five minutes. Node's core http/https client has no such limit, so the
-  // stream path bypasses fetch entirely.
+  // The live stream. The API closes it on its own (REALTIME_STREAM_MS, 50s by
+  // default, a ping every 15s). Workers' fetch streams that body straight
+  // through. node:http / node:https are not a usable outbound client under
+  // workerd, which is why this no longer bypasses fetch. On Node, undici's
+  // body timeout resets when a ping arrives, so the 50s stream is inside it.
   if (path === "realtime/stream") {
     return proxyStream(url, headers);
   }
@@ -144,33 +148,20 @@ async function proxy(request: NextRequest, parts: string[]) {
   });
 }
 
-function proxyStream(url: URL, headers: Record<string, string>): Promise<Response> {
-  return new Promise((resolve, reject) => {
-    const requestFn = url.protocol === "https:" ? httpsRequest : httpRequest;
-    const upstreamReq = requestFn(url, { method: "GET", headers }, (upstreamRes) => {
-      const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          upstreamRes.on("data", (chunk: Buffer) => controller.enqueue(chunk));
-          upstreamRes.on("end", () => controller.close());
-          upstreamRes.on("error", (err) => controller.error(err));
-        },
-        cancel() {
-          upstreamRes.destroy();
-        },
-      });
-      resolve(
-        new Response(body, {
-          status: upstreamRes.statusCode ?? 200,
-          headers: {
-            "content-type": upstreamRes.headers["content-type"] ?? "text/event-stream",
-            "cache-control": "no-cache, no-store",
-            connection: "keep-alive",
-          },
-        }),
-      );
-    });
-    upstreamReq.on("error", reject);
-    upstreamReq.end();
+async function proxyStream(url: URL, headers: Record<string, string>): Promise<Response> {
+  let upstream: Response;
+  try {
+    upstream = await fetch(url, { method: "GET", headers, cache: "no-store" });
+  } catch (error) {
+    console.warn("API stream unreachable", url.pathname, error);
+    return unreachable();
+  }
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: {
+      "content-type": upstream.headers.get("content-type") ?? "text/event-stream",
+      "cache-control": "no-cache, no-store",
+    },
   });
 }
 

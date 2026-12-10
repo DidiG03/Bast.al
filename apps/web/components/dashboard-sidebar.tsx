@@ -226,6 +226,7 @@ export function DashboardSidebar({ role, username, initialCollapsed, casinoOpen 
           <Link
             href="/dashboard"
             className="sidebar-brand"
+            prefetch={false}
             onClick={() => setMobileOpen(false)}
           >
             <BrandMark />
@@ -260,6 +261,7 @@ export function DashboardSidebar({ role, username, initialCollapsed, casinoOpen 
                   className={`sidebar-link${isActive(link.href) ? " is-active" : ""}`}
                   aria-current={isActive(link.href) ? "page" : undefined}
                   title={collapsed ? t(link.label) : undefined}
+                  prefetch={false}
                   onClick={() => setMobileOpen(false)}
                 >
                   <NamedIcon name={link.icon} />
@@ -271,7 +273,7 @@ export function DashboardSidebar({ role, username, initialCollapsed, casinoOpen 
         </nav>
         <div className="sidebar-footer">
           {/* Your name opens your own account: password, devices, language. */}
-          <Link href="/dashboard/security" className="sidebar-account" title={t("My account")} onClick={() => setMobileOpen(false)}>
+          <Link href="/dashboard/security" className="sidebar-account" title={t("My account")} prefetch={false} onClick={() => setMobileOpen(false)}>
             <span className="sidebar-avatar" aria-hidden="true">
               {username.slice(0, 2).toUpperCase()}
             </span>
@@ -290,6 +292,7 @@ export function DashboardSidebar({ role, username, initialCollapsed, casinoOpen 
             href={link.href}
             className={`mobile-bottom-nav-link${isActive(link.href) ? " is-active" : ""}`}
             aria-current={isActive(link.href) ? "page" : undefined}
+            prefetch={false}
           >
             <NamedIcon name={link.icon} />
             <span>{t(link.label)}</span>

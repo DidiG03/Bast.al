@@ -8,7 +8,7 @@ import { type LiveDelta, RealtimeService, STAFF_TOPIC, teamTopic } from "../real
 import type { MatchCentre } from "./api-football";
 import { EARLY_GOAL_HOLD_MS, OddsSyncService } from "./odds-sync.service";
 import { GreyhoundSyncService } from "./greyhound-sync.service";
-import { competitionKey, feedDelay, lagGate, lagStats } from "./feed-delay";
+import { LAG_MEASURED_SINCE, competitionKey, feedDelay, lagGate, lagStats } from "./feed-delay";
 import { LATE_REASONS, timelineOf } from "../bets/late";
 import { liveConfirmConfig } from "../bets/live-delay";
 import { countAvailability, countSelectionDead, countStatsStale, isCountFamily } from "./count-guard";
@@ -1215,7 +1215,7 @@ export class OddsService {
    */
   async feedLagStats(days = 3, percentile = 0.95) {
     const rows = await this.prisma.goalSeen.findMany({
-      where: { seenAt: { gte: new Date(Date.now() - days * 86_400_000) }, lagMinMs: { not: null } },
+      where: { seenAt: { gte: new Date(Math.max(Date.now() - days * 86_400_000, LAG_MEASURED_SINCE.getTime())) }, lagMinMs: { not: null } },
       select: { lagMinMs: true, lagMs: true, event: { select: { provider: true, league: true } } },
       orderBy: { seenAt: "desc" },
       take: 5_000,

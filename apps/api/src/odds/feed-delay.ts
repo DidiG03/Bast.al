@@ -1,4 +1,6 @@
-import { type LateTimeline, type Moment, minuteStart } from "../bets/late";
+import { CLOCK_KICK_OFF_MAX_GAP_S, type LateTimeline, type Moment, clockOrFixture, minuteStart } from "../bets/late";
+
+export { CLOCK_KICK_OFF_MAX_GAP_S };
 
 /**
  * How long after a goal goes in the site first sees it (GoalSeen), measured
@@ -45,6 +47,47 @@ export function goalLag(goal: Moment, timeline: LateTimeline, seenAt: Date): { e
   if (start === null) return null;
   const eventAt = start + 30_000;
   return { eventAt, lagMs: seenAt.getTime() - eventAt, lagMinMs: seenAt.getTime() - (start + 60_000) };
+}
+
+/**
+ * When each half kicked off (Unix seconds) by the live odds feed's own match
+ * clock: `clock` ("61:57") is the clock as the bookmaker priced the match at
+ * `at` (its update time, FeedLiveOdds.bookmakerUpdate), so `at` minus the
+ * clock is the half's kick-off. Not our reading time: the feed's own delay
+ * would then hide itself. Null without a clock or time, or at 45:xx, which
+ * could be either half.
+ *
+ * The fixture's kick-off times (periods) are often not the real ones in
+ * smaller leagues: a second half put at the hour after kick-off, when it
+ * really started minutes later, made every second-half goal there look
+ * 2–6 minutes late (Al Arabi v Al Hamriyah: 388, 391 and 332 s).
+ */
+export function kickOffFromFeedClock(clock: string | null | undefined, at: string | Date | null | undefined): { first: number | null; second: number | null } | null {
+  const match = /^(\d+):(\d{2})$/.exec(clock ?? "");
+  const time = at instanceof Date ? at.getTime() : typeof at === "string" ? Date.parse(at) : NaN;
+  if (!match || Number.isNaN(time)) return null;
+  const minutes = Number(match[1]);
+  const elapsed = minutes * 60 + Number(match[2]);
+  if (minutes < 45) return { first: Math.round(time / 1000 - elapsed), second: null };
+  if (minutes >= 46 && minutes < 90) return { first: null, second: Math.round(time / 1000 - (elapsed - 45 * 60)) };
+  return null;
+}
+
+/**
+ * Goal delays kept before this were timed by the fixture's kick-off times
+ * alone (see kickOffFromFeedClock) and many are minutes too long: they are
+ * left out of every figure that gates live betting. LAG_MEASURED_SINCE (an
+ * ISO time) moves it.
+ */
+export const LAG_MEASURED_SINCE = (() => {
+  const raw = Date.parse(process.env.LAG_MEASURED_SINCE ?? "");
+  return new Date(Number.isNaN(raw) ? Date.parse("2026-12-11T15:24:00Z") : raw);
+})();
+
+/** The timeline with each half's kick-off from the feed's clock (kickOffFromFeedClock) where there is one and it is within reach of the fixture's. */
+export function withClockKickOffs(timeline: LateTimeline, clock: { first: number | null; second: number | null } | null | undefined): LateTimeline {
+  if (!clock) return timeline;
+  return { ...timeline, first: clockOrFixture(timeline.first, clock.first), second: clockOrFixture(timeline.second, clock.second) };
 }
 
 /** The goal of a timeline that made a score: the n-th of the match in time order, when the goals up to it add up to the score. */

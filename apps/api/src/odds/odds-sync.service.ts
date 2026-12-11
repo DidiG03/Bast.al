@@ -6,7 +6,8 @@ import { RealtimeService } from "../realtime/realtime.service";
 import { GOAL_MARKET_KEYS, isGoalMarket } from "../bets/goals";
 import type { FeedMark, LateTimeline } from "../bets/late";
 import { ApiFootballClient, FeedFixture, FeedLeague, RawOdds, FeedLiveMarket, FeedLiveOdds, FeedMarket, feedMarkOf, httpFetchJson, parseGoalRecord, parseLateTimeline, parseLiveOdds, parseLiveTimeline, parseMarkets, parseMatchCentre, readingStopped, unknownLiveBets } from "./api-football";
-import { feedDelay, goalForScore, goalLag } from "./feed-delay";
+import { feedDelay, goalForScore, goalLag, kickOffFromFeedClock, withClockKickOffs } from "./feed-delay";
+import { withMinuteGuard } from "./minute-guard";
 import { savedCrests, savedMarks } from "./crest";
 import { PREMATCH_REFRESH_MS, RICH_PLAN, isDailyLimitError, msUntilReset, pacedInterval, quotaReserve } from "./feed-budget";
 import { liveCutoffReached } from "./extra-time";
@@ -88,12 +89,13 @@ const HOT_LOCK_KEY = "bastal:odds-sync:hot";
 /** How often the polling is summed up in the log (each live match: how often it was read, how old its prices were). */
 const POLLING_LOG_MS = 5 * 60_000;
 /**
- * In-play prices for every live match (one request): every 5 seconds while
+ * In-play prices for every live match (one request): every 3 seconds while
  * someone is on the site or looked at live matches lately, every 20 when
- * nobody is. The feed updates them about that often. Paced by the day's
- * budget (feed-budget.ts).
+ * nobody is. Reading every 3 s rather than 5 s gets a new score to us about
+ * a second sooner on average, at about 29,000 requests a day while watched
+ * (the plan has 75,000). Paced by the day's budget (feed-budget.ts).
  */
-const LIVE_ODDS_WATCHED_MS = Number(process.env.LIVE_ODDS_INTERVAL_MS) || 5_000;
+const LIVE_ODDS_WATCHED_MS = Number(process.env.LIVE_ODDS_INTERVAL_MS) || 3_000;
 const LIVE_ODDS_IDLE_MS = 20_000;
 /** Live scores, minutes and finished matches: every 15 seconds, how often the feed updates them. */
 const LIVE_SCORES_MS = Number(process.env.ODDS_LIVE_INTERVAL_MS) || 15_000;
@@ -148,6 +150,19 @@ const ALL_PRICED_MAX_PAGES = Number(process.env.API_FOOTBALL_ALL_PRICED_MAX_PAGE
  * would sit through covers that feed. LIVE_SLOW_MATCH_MS=0 turns it off.
  */
 const LIVE_SLOW_MATCH_MS = process.env.LIVE_SLOW_MATCH_MS === "0" ? Infinity : Number(process.env.LIVE_SLOW_MATCH_MS) || 30_000;
+/**
+ * A goal's delay only counts toward the slow-match and slow-competition
+ * checks when the reading that brought it came this soon after the one
+ * before: a goal that waited on slow reading (nobody on the site, so prices
+ * every 20 s; a rate-limited minute) would look as late as our own polling
+ * made it, not the feed. The live scores list is read every 15 s.
+ */
+export const LAG_COUNT_MAX_GAP_MS = { odds: 8_000, scores: 20_000 } as const;
+/** Whether a goal's delay counts, from the time since the reading before the one that brought it (null: unknown). */
+export function lagCounts(source: string, gapMs: number | null): boolean {
+  if (source !== "odds" && source !== "scores") return false;
+  return gapMs !== null && gapMs <= LAG_COUNT_MAX_GAP_MS[source];
+}
 /** A goal the feed's timeline didn't have yet is timed again this much later. */
 const LAG_RETRY_MS = 45_000;
 /**
@@ -239,6 +254,16 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
   private readonly verifying = new Map<string, { at: number; done: Promise<void> }>();
   /** Each live match's latest price reading: when it came, the bookmaker's own update time and the match clock (for a live bet's record). */
   private readonly readings = new Map<string, { at: Date; bookmakerUpdate: string | null; clock: string | null }>();
+  /** Each live match's half kick-offs by the odds feed's own clock (kickOffFromFeedClock), for timing its goals: the fixture's are often wrong in smaller leagues. */
+  private readonly clockKickOffs = new Map<string, { first: number | null; second: number | null }>();
+  /** Time since the reading before each match's latest live prices, ms; and the same for the live scores list. */
+  private readonly oddsGap = new Map<string, number>();
+  private lastScoresRunAt: number | null = null;
+  private scoresGapMs: number | null = null;
+  /** Goals our feeds saw since the last polling summary, and by how much SportScore was earlier (ms; null: it didn't have it first). */
+  private earlyLeads: Array<number | null> = [];
+  /** Goals ("eventId:home-away") whose delay was measured on slow reading and doesn't count (lagCounts). */
+  private readonly uncountedLag = new Set<string>();
   /** The same for reading live matches' timelines straight from the feed (readMarks). */
   private readonly verifyingCards = new Map<string, { at: number; done: Promise<Map<string, FeedMark>> }>();
   readonly mode: FeedMode;
@@ -296,7 +321,7 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
     const key = process.env.API_FOOTBALL_KEY?.trim();
     if (key) {
       this.mode = "api-football";
-      this.client = new ApiFootballClient(httpFetchJson(process.env.API_FOOTBALL_HOST?.trim() || "v3.football.api-sports.io", key, (left, limit, minute) => {
+      const fetchJson = httpFetchJson(process.env.API_FOOTBALL_HOST?.trim() || "v3.football.api-sports.io", key, (left, limit, minute) => {
         this.quotaLeft = left;
         const planChanged = (limit !== null && limit !== this.quotaLimit) || (minute !== undefined && minute.limit !== null && minute.limit !== this.minuteLimit);
         if (limit !== null) this.quotaLimit = limit;
@@ -305,7 +330,17 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
           if (minute.limit !== null) this.minuteLimit = minute.limit;
         }
         if (planChanged) this.logger.log(`API-Football plan: ${this.quotaLimit ?? "unknown"} requests a day, ${this.minuteLimit ?? "unknown"} a minute`);
-      }));
+      });
+      // Background work waits while the minute is nearly used up, so live prices and scores are never refused (minute-guard.ts).
+      this.client = new ApiFootballClient(
+        withMinuteGuard(fetchJson, {
+          left: () => this.minuteLeft,
+          limit: () => this.minuteLimit,
+          spend: () => {
+            if (this.minuteLeft !== null) this.minuteLeft = Math.max(0, this.minuteLeft - 1);
+          },
+        }),
+      );
     } else if (process.env.ODDS_FEED_MOCK === "true") {
       this.mode = "mock";
       this.client = new ApiFootballClient(mockFetchJson());
@@ -356,12 +391,13 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
     this.redis.on("error", () => undefined);
     this.redis.connect().catch(() => undefined);
     const fullEvery = Number(process.env.ODDS_SYNC_INTERVAL_MS) || 10 * 60_000;
-    // First full sync shortly after boot, then on the interval.
-    this.timers.push(setTimeout(() => void this.scheduled("full"), 5_000));
+    // The live reads start first, so a restart never leaves live matches without prices; the full sync (many
+    // requests) follows once they have the minute's rate-limit figures, and holds back while the minute runs low.
+    this.loop("live odds", 3_000, () => this.liveOddsRun(), () => this.liveOddsDelay(), (wake) => (this.wakeOdds = wake));
+    this.loop("live scores", 5_000, () => this.liveScoresRun(), () => this.liveScoresDelay());
+    this.loop("live odds priority", 7_000, () => this.liveHotRun(), () => this.liveHotDelay());
+    this.timers.push(setTimeout(() => void this.scheduled("full"), 20_000));
     this.timers.push(setInterval(() => void this.scheduled("full"), fullEvery));
-    this.loop("live scores", 8_000, () => this.liveScoresRun(), () => this.liveScoresDelay());
-    this.loop("live odds", 10_000, () => this.liveOddsRun(), () => this.liveOddsDelay(), (wake) => (this.wakeOdds = wake));
-    this.loop("live odds priority", 12_000, () => this.liveHotRun(), () => this.liveHotDelay());
   }
 
   /**
@@ -523,7 +559,22 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
     const plan = `plan ${this.quotaLimit ?? "unknown"} a day / ${this.minuteLimit ?? "unknown"} a minute, ${this.quotaLeft ?? "unknown"} left today`;
     this.logger.log(`Live polling over the last ${Math.round((Date.now() - since) / 60_000)} min (board every ${seconds(this.liveOddsDelay())}, priority lane every ${seconds(this.liveHotDelay())}, ${plan}):`);
     for (const match of matches.sort((a, b) => (b.ageMs ?? 0) - (a.ageMs ?? 0))) {
-      this.logger.log(`  ${names.get(match.eventId) ?? match.eventId}: read every ${seconds(match.everyMs)} (${match.reads} readings), prices ${seconds(match.ageMs)} behind the bookmaker on average, ${seconds(match.ageMaxMs)} at most`);
+      const clock = match.clock
+        ? `; match clock goes with ${match.clock.pairsWith === "update" ? "the bookmaker's update time" : "our reading time"} (kick-off steady to ${seconds(Math.min(match.clock.spreadMs.update, match.clock.spreadMs.read))}, ${seconds(Math.max(match.clock.spreadMs.update, match.clock.spreadMs.read))} by the other, ${match.clock.readings} readings)`
+        : "";
+      this.logger.log(`  ${names.get(match.eventId) ?? match.eventId}: read every ${seconds(match.everyMs)} (${match.reads} readings), prices ${seconds(match.ageMs)} behind the bookmaker on average, ${seconds(match.ageMaxMs)} at most${clock}`);
+    }
+    if (this.earlyLeads.length > 0) {
+      const leads = this.earlyLeads.filter((lead): lead is number => lead !== null).sort((a, b) => a - b);
+      const median = leads.length > 0 ? leads[Math.floor(leads.length / 2)] : null;
+      this.logger.log(`Early goals: SportScore had ${leads.length} of the ${this.earlyLeads.length} goals our feeds saw first${median === null ? "" : `, by ${seconds(median)} (median), ${seconds(leads[leads.length - 1])} at most`}`);
+      this.earlyLeads = [];
+    }
+    // Over every match: which time the clock goes with. The goal timing (feed-delay.ts kickOffFromFeedClock) and the late-bet check count it back from the bookmaker's update time.
+    const paired = matches.flatMap((m) => (m.clock ? [m.clock.pairsWith] : []));
+    if (paired.length > 0) {
+      const update = paired.filter((p) => p === "update").length;
+      this.logger.log(`Match clock: goes with the bookmaker's update time on ${update} of ${paired.length} matches, with our reading time on ${paired.length - update}`);
     }
   }
 
@@ -544,6 +595,9 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
    * corners, cards and goals for settlement.
    */
   private async liveScoresRun() {
+    const startedAt = Date.now();
+    this.scoresGapMs = this.lastScoresRunAt === null ? null : startedAt - this.lastScoresRunAt;
+    this.lastScoresRunAt = startedAt;
     // Scores first, under the lock; match centres and settlement checks after it's free.
     const finished = await this.withLock(() => this.syncLive(), SCORES_LOCK_KEY);
     if (finished === null) return;
@@ -1267,7 +1321,12 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
       if (count === 0) return false;
       this.logger.log(`Goal seen on event ${eventId}: ${after.homeScore}–${after.awayScore} at ${elapsed ?? "?"}' from the ${source} feed`);
       this.momentSeen(eventId, { kind: "goal", home: after.homeScore, away: after.awayScore, minute: elapsed, side: after.homeScore > before.homeScore ? "home" : "away" });
-      void this.goalArrived(eventId, { home: after.homeScore, away: after.awayScore }, source, seenAt).catch((error) =>
+      const gapMs = source === "odds" ? (this.oddsGap.get(eventId) ?? null) : source === "scores" ? this.scoresGapMs : null;
+      if (!lagCounts(source, gapMs)) {
+        if (this.uncountedLag.size > 2_000) this.uncountedLag.clear();
+        this.uncountedLag.add(`${eventId}:${after.homeScore}-${after.awayScore}`);
+      }
+      void this.goalArrived(eventId, { home: after.homeScore, away: after.awayScore }, source, seenAt, gapMs).catch((error) =>
         this.logger.warn(`Late check on event ${eventId}'s new goal failed: ${error instanceof Error ? error.message : String(error)}`),
       );
       return true;
@@ -1298,7 +1357,9 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
    * logged; a match whose goal certainly reached the site more than
    * LIVE_SLOW_MATCH_MS after it went in takes no more live bets.
    */
-  private async goalArrived(eventId: string, score: { home: number; away: number }, source: string, seenAt: Date) {
+  private async goalArrived(eventId: string, score: { home: number; away: number }, source: string, seenAt: Date, gapMs: number | null = null) {
+    const counts = !this.uncountedLag.has(`${eventId}:${score.home}-${score.away}`);
+    await this.noteEarlyLead(eventId, score, source, seenAt).catch(() => undefined);
     let timeline: LateTimeline | null = null;
     try {
       if (this.mode === "api-football" && this.client && this.centreQuotaOk(Date.now())) {
@@ -1307,10 +1368,15 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
           const [raw] = await this.client.fixtureDetails([event.externalId]).catch(() => []);
           timeline = raw ? parseLiveTimeline(raw) : null;
           const goal = timeline ? goalForScore(timeline, score.home, score.away) : null;
-          const lag = goal && timeline ? goalLag(goal, timeline, seenAt) : null;
-          if (lag) {
+          const lag = goal && timeline ? goalLag(goal, this.clocked(eventId, timeline), seenAt) : null;
+          if (lag && !counts) {
+            const gap = gapMs === null || !Number.isFinite(gapMs) ? "no reading before it" : `${Math.round(gapMs / 1000)} s after the reading before`;
+            this.logger.log(`Feed lag on ${event.name} (${event.provider}, ${event.league}): ${score.home}–${score.away} reached the site about ${Math.round(lag.lagMs / 1000)} s after it went in; not counted, as it came on slow reading (${source} feed, ${gap})`);
+          } else if (lag) {
             await this.saveLag(eventId, score, lag);
-            this.logger.log(`Feed lag on ${event.name} (${event.provider}, ${event.league}): ${score.home}–${score.away} (${goal!.minute}${goal!.extra ? `+${goal!.extra}` : ""}') reached the site about ${Math.round(lag.lagMs / 1000)} s after it went in, at least ${Math.max(0, Math.round(lag.lagMinMs / 1000))} s (${source} feed)`);
+            const byFixture = goal && timeline ? goalLag(goal, timeline, seenAt) : null;
+            const fixtureNote = byFixture && Math.abs(byFixture.lagMs - lag.lagMs) >= 5_000 ? `; ${Math.round(byFixture.lagMs / 1000)} s by the fixture's kick-off times, which the feed's clock corrects` : "";
+            this.logger.log(`Feed lag on ${event.name} (${event.provider}, ${event.league}): ${score.home}–${score.away} (${goal!.minute}${goal!.extra ? `+${goal!.extra}` : ""}') reached the site about ${Math.round(lag.lagMs / 1000)} s after it went in, at least ${Math.max(0, Math.round(lag.lagMinMs / 1000))} s (${source} feed${fixtureNote})`);
             await this.stopIfSlow(eventId, event.name, lag);
           } else {
             this.logger.log(`Feed lag on ${event.name}: ${score.home}–${score.away} not timed yet (${timeline ? "the feed's timeline doesn't have it" : "no timeline from the feed"}); asked again in ${LAG_RETRY_MS / 1000} s`);
@@ -1353,8 +1419,9 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
         const [raw] = await this.client.fixtureDetails([event.externalId]).catch(() => []);
         const timeline = raw ? parseLiveTimeline(raw) : null;
         const goal = timeline ? goalForScore(timeline, score.home, score.away) : null;
-        const lag = goal && timeline ? goalLag(goal, timeline, seenAt) : null;
+        const lag = goal && timeline ? goalLag(goal, this.clocked(eventId, timeline), seenAt) : null;
         if (!lag) return this.retryLag(eventId, score, seenAt, tries - 1);
+        if (this.uncountedLag.has(`${eventId}:${score.home}-${score.away}`)) return;
         await this.saveLag(eventId, score, lag);
         this.logger.log(`Feed lag on ${event.name}: ${score.home}–${score.away} timed on a second look: about ${Math.round(lag.lagMs / 1000)} s`);
         await this.stopIfSlow(eventId, event.name, lag);
@@ -1386,6 +1453,24 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
     });
     this.logger.warn(`Live betting paused on ${event.name} after a refused slip (${why}${ahead ? `, the feed's timeline has ${ahead}` : ""}): until prices made after it come in`);
     await this.announceLive([eventId]);
+  }
+
+  /**
+   * How much sooner SportScore (the early goal source) had this goal than
+   * the feed that just brought it, logged per goal and summed up with the
+   * live polling, to show what SportScore is worth.
+   */
+  private async noteEarlyLead(eventId: string, score: { home: number; away: number }, source: string, seenAt: Date) {
+    const early = await this.prisma.earlyGoal.findFirst({ where: { eventId, homeScore: score.home, awayScore: score.away }, orderBy: { seenAt: "asc" }, select: { seenAt: true, source: true } });
+    const lead = early ? seenAt.getTime() - early.seenAt.getTime() : null;
+    const ahead = lead !== null && lead > 0 ? lead : null;
+    if (this.earlyLeads.length < 5_000) this.earlyLeads.push(ahead);
+    if (ahead !== null) this.logger.log(`Early goal: ${early!.source} had ${score.home}–${score.away} on event ${eventId} ${(ahead / 1000).toFixed(1)} s before our ${source} feed`);
+  }
+
+  /** The timeline with the half kick-offs the odds feed's clock gave for this match, where it gave them (withClockKickOffs). */
+  private clocked(eventId: string, timeline: LateTimeline): LateTimeline {
+    return withClockKickOffs(timeline, this.clockKickOffs.get(eventId));
   }
 
   /** Keeps a goal's delay with it (feed-delay.ts goalLag). */
@@ -1490,13 +1575,14 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
    * match, from when the site saw it (feed-delay.ts), with its provider and
    * competition, and keeps each goal's delay that wasn't kept as it arrived.
    */
-  private async logFeedLag(eventId: string, name: string, timeline: LateTimeline) {
+  private async logFeedLag(eventId: string, name: string, fixtureTimeline: LateTimeline) {
+    const timeline = this.clocked(eventId, fixtureTimeline);
     const [rows, event] = await Promise.all([
       this.prisma.goalSeen.findMany({ where: { eventId }, select: { homeScore: true, awayScore: true, source: true, seenAt: true, lagMs: true } }),
       this.prisma.event.findUnique({ where: { id: eventId }, select: { provider: true, league: true } }),
     ]);
     if (rows.length === 0) return;
-    for (const row of rows.filter((r) => r.lagMs === null)) {
+    for (const row of rows.filter((r) => r.lagMs === null && !this.uncountedLag.has(`${eventId}:${r.homeScore}-${r.awayScore}`))) {
       const goal = goalForScore(timeline, row.homeScore, row.awayScore);
       const lag = goal ? goalLag(goal, timeline, row.seenAt) : null;
       if (lag) {
@@ -1758,10 +1844,22 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
     const now = new Date();
     const parsedUpdate = odds.bookmakerUpdate ? new Date(odds.bookmakerUpdate) : null;
     const bookmakerUpdate = parsedUpdate && !Number.isNaN(parsedUpdate.getTime()) ? parsedUpdate : null;
+    const previousRead = this.readings.get(eventId)?.at;
+    this.oddsGap.set(eventId, previousRead ? now.getTime() - previousRead.getTime() : Number.POSITIVE_INFINITY);
     this.readings.set(eventId, { at: now, bookmakerUpdate: odds.bookmakerUpdate ?? null, clock: odds.clock ?? null });
-    this.polling.note(eventId, now, bookmakerUpdate);
+    const kickOff = kickOffFromFeedClock(odds.clock, bookmakerUpdate);
+    if (kickOff) {
+      const known = this.clockKickOffs.get(eventId);
+      this.clockKickOffs.set(eventId, { first: kickOff.first ?? known?.first ?? null, second: kickOff.second ?? known?.second ?? null });
+    }
+    this.polling.note(eventId, now, bookmakerUpdate, odds.clock ?? null);
     // A match not read for an hour is over; the map keeps only the live ones.
-    if (this.readings.size > 500) for (const [id, reading] of this.readings) if (Date.now() - reading.at.getTime() > 3_600_000) this.readings.delete(id);
+    if (this.readings.size > 500) for (const [id, reading] of this.readings)
+        if (Date.now() - reading.at.getTime() > 3_600_000) {
+          this.readings.delete(id);
+          this.clockKickOffs.delete(id);
+          this.oddsGap.delete(id);
+        }
     const before = await this.prisma.event.findUniqueOrThrow({
       where: { id: eventId },
       select: { homeScore: true, awayScore: true, elapsed: true, liveStopped: true, liveSlowFeed: true, liveCooldownUntil: true, liveCooldownReason: true, liveScoreAhead: true, liveEarlyScore: true, liveOddsAt: true, status: true, startsAt: true, period: true, scoreOnly: true },

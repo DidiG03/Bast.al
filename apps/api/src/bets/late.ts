@@ -188,18 +188,34 @@ export function liveStateOf(value: unknown): LiveState | null {
 /**
  * When the half the bet was placed in kicked off (Unix seconds), from the
  * match clock the feed gave with the prices read as it was confirmed
- * ("61:57" at feedAtConfirm), for a timeline without kick-off times. Null
- * without a clock, or at 45:xx, which could be either half.
+ * ("61:57"). The clock belongs to the bookmaker's update time
+ * (audit.bookmakerUpdate), so that is the time it is counted back from:
+ * counting from when we read the prices (feedAtConfirm) put the kick-off
+ * later by however far the feed was behind, and so every goal later too,
+ * letting a bet placed just after a goal stand. feedAtConfirm is used only
+ * for bets recorded without the update time. Null without a clock, or at
+ * 45:xx, which could be either half, or from minute 90 (stoppage or extra
+ * time).
  */
 export function kickOffFromClock(audit: LiveAudit | undefined): { first: number | null; second: number | null } | null {
   const match = /^(\d+):(\d{2})$/.exec(audit?.clock ?? "");
-  const readAt = audit?.feedAtConfirm ? Date.parse(audit.feedAtConfirm) : NaN;
+  const anchor = Date.parse(audit?.bookmakerUpdate ?? "");
+  const readAt = Number.isNaN(anchor) ? (audit?.feedAtConfirm ? Date.parse(audit.feedAtConfirm) : NaN) : anchor;
   if (!match || Number.isNaN(readAt)) return null;
   const minutes = Number(match[1]);
   const elapsed = minutes * 60 + Number(match[2]);
   if (minutes < 45) return { first: Math.round(readAt / 1000 - elapsed), second: null };
-  if (minutes >= 46) return { first: null, second: Math.round(readAt / 1000 - (elapsed - 45 * 60)) };
+  if (minutes >= 46 && minutes < 90) return { first: null, second: Math.round(readAt / 1000 - (elapsed - 45 * 60)) };
   return null;
+}
+
+/** How far a kick-off from the match clock may be from the feed's own before one of them is taken to be wrong data and the feed's is kept. */
+export const CLOCK_KICK_OFF_MAX_GAP_S = 15 * 60;
+
+/** The kick-off to use: the clock's where there is one and it is within reach of the feed's (CLOCK_KICK_OFF_MAX_GAP_S), else the feed's. */
+export function clockOrFixture(fixture: number | null, byClock: number | null): number | null {
+  if (byClock === null) return fixture;
+  return fixture === null || Math.abs(byClock - fixture) <= CLOCK_KICK_OFF_MAX_GAP_S ? byClock : fixture;
 }
 
 /** Reads a stored LateTimeline, or null. */
@@ -377,7 +393,7 @@ export function lateDecision(input: {
   // the feed's kick-off times are only used without it, or for the other half.
   const clock = kickOffFromClock(state.audit);
   const timeline = input.timeline;
-  const clocked = timeline && clock ? { ...timeline, first: clock.first ?? timeline.first, second: clock.second ?? timeline.second } : timeline;
+  const clocked = timeline && clock ? { ...timeline, first: clockOrFixture(timeline.first, clock.first), second: clockOrFixture(timeline.second, clock.second) } : timeline;
   const seen = [...(input.seen ?? [])].sort((a, b) => a.seenAt.getTime() - b.seenAt.getTime());
   const at = placedAt.getTime();
   const showed = `showed ${state.home}–${state.away}${state.minute === null ? "" : ` at ${state.minute}'`}, placed ${iso(at)}`;

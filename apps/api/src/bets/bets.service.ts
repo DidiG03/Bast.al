@@ -11,7 +11,7 @@ import { RealtimeService } from "../realtime/realtime.service";
 import { UsersService } from "../users/users.service";
 import type { MatchCentre } from "../odds/api-football";
 import { RACE_CAP } from "../odds/greyhounds";
-import { competitionKey, lagGate } from "../odds/feed-delay";
+import { LAG_MEASURED_SINCE, competitionKey, lagGate } from "../odds/feed-delay";
 import { countsFromCentre } from "../odds/count-guard";
 import { sameLivePrice, takenWithoutAsking, wrongWayAfterGoal } from "../odds/live-guard";
 import { confirmationDelay, liveConfirmConfig } from "./live-delay";
@@ -867,7 +867,7 @@ export class BetsService {
     let tooSlow = waits.tooSlow;
     if (uncovered.size > 0) {
       // The match's own goals so far: how late each reached us (GoalSeen.lagMs, from the middle of its minute).
-      const own = await this.prisma.goalSeen.aggregate({ where: { eventId: { in: [...uncovered] }, lagMs: { not: null } }, _max: { lagMs: true } });
+      const own = await this.prisma.goalSeen.aggregate({ where: { eventId: { in: [...uncovered] }, lagMs: { not: null }, seenAt: { gte: LAG_MEASURED_SINCE } }, _max: { lagMs: true } });
       const ownLag = own._max.lagMs ?? null;
       const needed = Math.max(uncoveredDelayMs(), ownLag === null ? 0 : ownLag + waits.marginMs);
       // A wait can't cover it: no live bets on that match (the feed is our only warning there).

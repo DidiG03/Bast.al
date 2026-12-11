@@ -401,3 +401,58 @@ test("a bet placed on a score with a goal later disallowed is void, whatever the
   assert.equal(lateDecision({ state: state(1, 0, 21), placedAt: firstHalf(21), marketKey: "match_winner", selectionKey: "home", timeline: line, seen: [], result: { home: 1, away: 1 } }).late, false);
   assert.equal(lateDecision({ state: state(1, 0, 19), placedAt: firstHalf(19, 30), marketKey: "match_winner", selectionKey: "home", timeline: line, seen: [], result: { home: 1, away: 1 } }).late, false);
 });
+
+const { kickOffFromFeedClock, withClockKickOffs, CLOCK_KICK_OFF_MAX_GAP_S } = require("../dist/odds/feed-delay.js");
+
+test("the odds feed's clock gives each half's kick-off from the bookmaker's update time, not ours", () => {
+  // 61:57 on the clock at 19:20:00: the second half kicked off 16:57 earlier.
+  assert.deepEqual(kickOffFromFeedClock("61:57", "2026-10-18T19:20:00Z"), { first: null, second: Date.UTC(2026, 9, 18, 19, 3, 3) / 1000 });
+  assert.deepEqual(kickOffFromFeedClock("12:30", new Date(Date.UTC(2026, 9, 18, 18, 13, 0))), { first: Date.UTC(2026, 9, 18, 18, 0, 30) / 1000, second: null });
+  assert.equal(kickOffFromFeedClock("45:10", "2026-10-18T18:47:00Z"), null, "45:xx could be either half");
+  assert.equal(kickOffFromFeedClock("95:00", "2026-10-18T19:52:00Z"), null, "stoppage or extra time: not trusted");
+  assert.equal(kickOffFromFeedClock(null, "2026-10-18T19:20:00Z"), null);
+  assert.equal(kickOffFromFeedClock("61:57", null), null, "no update time, no kick-off");
+});
+
+test("a second half the fixture put minutes early no longer makes its goals look minutes late (Al Arabi v Al Hamriyah)", () => {
+  // The fixture says the second half kicked off at 19:00; the feed's clock says 19:03 (a long first half and break).
+  const fixture = { first: FIRST, second: SECOND, goals: [{ minute: 53, extra: null, side: "home" }], cards: [] };
+  const seenAt = new Date((SECOND + 180 + 7 * 60 + 40) * 1000); // 52:40 by the real clock: 10 s after the middle of the 53rd minute.
+  const goal = fixture.goals[0];
+  assert.ok(goalLag(goal, fixture, seenAt).lagMs >= 180_000, "by the fixture alone: over three minutes late");
+  const clock = kickOffFromFeedClock("50:00", new Date((SECOND + 180 + 5 * 60) * 1000));
+  const fixed = goalLag(goal, withClockKickOffs(fixture, clock), seenAt);
+  assert.equal(fixed.lagMs, 10_000);
+  // A clock more than the allowed gap from the fixture is bad data: the fixture's time stays.
+  const far = { first: null, second: SECOND + CLOCK_KICK_OFF_MAX_GAP_S + 60 };
+  assert.equal(withClockKickOffs(fixture, far).second, SECOND);
+  assert.equal(withClockKickOffs(fixture, null), fixture);
+  assert.equal(withClockKickOffs({ ...fixture, second: null }, clock).second, clock.second, "no fixture time: the clock's is used");
+});
+
+const { kickOffFromClock } = require("../dist/bets/late.js");
+
+test("a bet's clock is counted back from the bookmaker's update time, so a feed running behind can't let a bet after a goal stand", () => {
+  // The bookmaker priced the match at 19:21:00 with its clock at 66:00: the second half began 19:00:00.
+  // We only read those prices 40 s later (feedAtConfirm 19:21:40): counting from that put the kick-off at 19:00:40.
+  const audit = { clock: "66:00", bookmakerUpdate: new Date((SECOND + 21 * 60) * 1000).toISOString(), feedAtConfirm: new Date((SECOND + 21 * 60 + 40) * 1000).toISOString() };
+  assert.deepEqual(kickOffFromClock(audit), { first: null, second: SECOND });
+  assert.deepEqual(kickOffFromClock({ ...audit, bookmakerUpdate: null }), { first: null, second: SECOND + 40 }, "older bets without the update time: as before");
+  assert.equal(kickOffFromClock({ ...audit, clock: "92:10" }), null, "stoppage or extra time: not trusted");
+  // A goal in the 67th minute (21:00–22:00 into the half); the bet went in 5 s into that minute. Counted from our
+  // read time the minute began at 21:40, so the bet looked 35 s before it, more than the 30 s that lets one stand.
+  const timeline = { first: null, second: null, goals: [goal(67, "home")], cards: [] };
+  const placed = secondHalf(21, 5);
+  const now = lateDecision({ state: { ...state(0, 0, 66), audit }, placedAt: placed, marketKey: "match_winner", selectionKey: "home", timeline, seen: [] });
+  assert.equal(now.late, true, "void: placed after the goal");
+  const before = lateDecision({ state: { ...state(0, 0, 66), audit: { ...audit, bookmakerUpdate: null } }, placedAt: placed, marketKey: "match_winner", selectionKey: "home", timeline, seen: [] });
+  assert.equal(before.late, false, "counted from our read time, the same bet used to stand");
+});
+
+test("a bet's clock that is far from the feed's kick-off is bad data: the feed's kick-off is kept", () => {
+  const timeline = { first: FIRST, second: SECOND, goals: [goal(67, "home")], cards: [] };
+  // A clock putting the second half 20 minutes after the feed's: ignored, so the goal stays in the 67th minute from 19:00.
+  const audit = { clock: "50:00", bookmakerUpdate: new Date((SECOND + 25 * 60) * 1000).toISOString(), feedAtConfirm: null };
+  const decision = lateDecision({ state: { ...state(0, 0, 66), audit }, placedAt: secondHalf(22, 30), marketKey: "match_winner", selectionKey: "home", timeline, seen: [] });
+  assert.equal(decision.late, true);
+});

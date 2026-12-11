@@ -853,7 +853,7 @@ export function DeepGame() {
           <div className="deep-stage">
             <button type="button" className="deep-info" onClick={() => setRules(true)} aria-label={t("Pays and rules")}>
               {/* eslint-disable-next-line @next/next/no-img-element -- the rules button art, already the size of the control */}
-              <img src="/casino/deep/info.png" alt="" />
+              <img src="/casino/deep/info.webp" alt="" />
             </button>
             {free ? (
               <div className="deep-side is-count">
@@ -1260,7 +1260,7 @@ function DeepRules({ game, stake, onClose }: { game: DeepState["game"]; stake: n
 function BetIcon() {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- the bet button art, already the size of the control
-    <img src="/casino/deep/bet.png" alt="" />
+    <img src="/casino/deep/bet.webp" alt="" />
   );
 }
 
@@ -1268,7 +1268,7 @@ function BetIcon() {
 function TurboIcon({ on }: { on: boolean }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- the turbo button art, already the size of the control
-    <img src={on ? "/casino/deep/turbo-on.png" : "/casino/deep/turbo.png"} alt="" />
+    <img src={on ? "/casino/deep/turbo-on.webp" : "/casino/deep/turbo.webp"} alt="" />
   );
 }
 
@@ -1277,7 +1277,7 @@ function SpinFace({ playing, auto }: { playing: boolean; auto: string | null }) 
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element -- the spin button art, already the size of the control */}
-      <img src={playing ? "/casino/deep/spin-stop.png" : "/casino/deep/spin.png"} alt="" />
+      <img src={playing ? "/casino/deep/spin-stop.webp" : "/casino/deep/spin.webp"} alt="" />
       {auto && !playing ? <span className="deep-spin-auto">{auto.toUpperCase()}</span> : null}
     </>
   );

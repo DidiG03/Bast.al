@@ -316,16 +316,16 @@ function Clam({ id }: { id: string }) {
 
 /** Fishin' Bonanza art standing in for the matching symbol (the nautilus is drawn as the crab). The anglerfish has no picture yet. */
 const PICTURES: Partial<Record<DeepCell, string>> = {
-  SWORDFISH: "/casino/deep/symbols/turtle.png",
-  JELLYFISH: "/casino/deep/symbols/octopus.png",
-  SEAHORSE: "/casino/deep/symbols/ray.png",
-  NAUTILUS: "/casino/deep/symbols/crab.png",
-  ANCHOR: "/casino/deep/symbols/ace.png",
-  HELM: "/casino/deep/symbols/king.png",
-  COMPASS: "/casino/deep/symbols/queen.png",
-  BOTTLE: "/casino/deep/symbols/jack.png",
-  GLOWFISH: "/casino/deep/symbols/glowfish.png",
-  CLAM: "/casino/deep/symbols/scatter.png",
+  SWORDFISH: "/casino/deep/symbols/turtle.webp",
+  JELLYFISH: "/casino/deep/symbols/octopus.webp",
+  SEAHORSE: "/casino/deep/symbols/ray.webp",
+  NAUTILUS: "/casino/deep/symbols/crab.webp",
+  ANCHOR: "/casino/deep/symbols/ace.webp",
+  HELM: "/casino/deep/symbols/king.webp",
+  COMPASS: "/casino/deep/symbols/queen.webp",
+  BOTTLE: "/casino/deep/symbols/jack.webp",
+  GLOWFISH: "/casino/deep/symbols/glowfish.webp",
+  CLAM: "/casino/deep/symbols/scatter.webp",
 };
 
 const DRAWINGS: Record<DeepCell, (props: { id: string }) => React.ReactElement> = {

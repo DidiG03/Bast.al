@@ -336,9 +336,6 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
         withMinuteGuard(fetchJson, {
           left: () => this.minuteLeft,
           limit: () => this.minuteLimit,
-          spend: () => {
-            if (this.minuteLeft !== null) this.minuteLeft = Math.max(0, this.minuteLeft - 1);
-          },
         }),
       );
     } else if (process.env.ODDS_FEED_MOCK === "true") {

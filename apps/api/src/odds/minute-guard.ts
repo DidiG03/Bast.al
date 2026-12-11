@@ -9,7 +9,7 @@ import type { FetchJson } from "./api-football";
  * BULK_MINUTE_RESERVE of the minute is left; live requests never wait.
  */
 export const BULK_MINUTE_RESERVE = Number(process.env.API_FOOTBALL_BULK_MINUTE_RESERVE) > 0 ? Number(process.env.API_FOOTBALL_BULK_MINUTE_RESERVE) : 0.35;
-/** How often a waiting background request looks again, and the longest it waits before going anyway. */
+/** How often a waiting background request looks again, and how long it waits before going one at a time on stale figures. */
 export const BULK_WAIT_STEP_MS = 2_000;
 export const BULK_WAIT_MAX_MS = 60_000;
 
@@ -20,25 +20,36 @@ export function isLiveRequest(path: string, params: Record<string, unknown>): bo
 }
 
 export type MinuteState = {
-  /** Requests left this minute, from the last answer, less those sent since; null when unknown. */
+  /** Requests left this minute, from the last answer's rate-limit headers; null when unknown. */
   left: () => number | null;
   limit: () => number | null;
-  /** A request is about to go out. */
-  spend: () => void;
 };
 
-/** `fetchJson` with background requests held back while the minute is nearly used up (see BULK_MINUTE_RESERVE). */
+/**
+ * `fetchJson` with background requests held back while the minute is nearly
+ * used up (see BULK_MINUTE_RESERVE). An answer's "left" doesn't count the
+ * requests still on their way (a sync sends many at once), so those are
+ * taken off it here: going by the answers alone let a burst through.
+ */
 export function withMinuteGuard(fetchJson: FetchJson, minute: MinuteState, sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))): FetchJson {
+  let inFlight = 0;
   return async (path, params) => {
     if (!isLiveRequest(path, params)) {
-      for (let waited = 0; waited < BULK_WAIT_MAX_MS; waited += BULK_WAIT_STEP_MS) {
+      for (let waited = 0; ; waited += BULK_WAIT_STEP_MS) {
         const left = minute.left();
         const limit = minute.limit();
-        if (left === null || limit === null || left >= Math.ceil(limit * BULK_MINUTE_RESERVE)) break;
+        if (left === null || limit === null || left - inFlight - 1 >= Math.ceil(limit * BULK_MINUTE_RESERVE)) break;
+        // With no answers coming in (nothing live being read), the figures go stale: after a while one request at a
+        // time goes, to get fresh ones, never the whole queue at once.
+        if (waited >= BULK_WAIT_MAX_MS && inFlight === 0) break;
         await sleep(BULK_WAIT_STEP_MS);
       }
     }
-    minute.spend();
-    return fetchJson(path, params);
+    inFlight++;
+    try {
+      return await fetchJson(path, params);
+    } finally {
+      inFlight--;
+    }
   };
 }

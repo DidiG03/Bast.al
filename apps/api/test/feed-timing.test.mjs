@@ -20,28 +20,36 @@ test("live prices, the live scores list and live fixtures by id are live request
   assert.equal(isLiveRequest("/odds", { date: "2026-12-11", page: 2 }), false);
 });
 
-test("background requests wait while the minute is nearly used up; live ones never wait", async () => {
-  const minute = { left: 100, limit: 450 };
-  const sent = [];
+test("background requests wait while the minute is nearly used up, counting those still on their way; live ones never wait", async () => {
+  const minute = { left: 400, limit: 450 };
+  const reserve = Math.ceil(450 * BULK_MINUTE_RESERVE);
+  // The answers say 400 left the whole time (they don't count what's still on its way), as in a burst.
+  const pending = [];
+  const fetchJson = (path) => new Promise((resolve) => pending.push(() => resolve({ response: [], path })));
   const sleeps = [];
-  const fetchJson = async (path) => {
-    sent.push(path);
-    return { response: [] };
-  };
-  const guarded = withMinuteGuard(fetchJson, { left: () => minute.left, limit: () => minute.limit, spend: () => (minute.left -= 1) }, async (ms) => {
+  const guarded = withMinuteGuard(fetchJson, { left: () => minute.left, limit: () => minute.limit }, async (ms) => {
     sleeps.push(ms);
-    // Live reads go on meanwhile; the next minute frees room.
-    if (sleeps.length === 2) minute.left = 400;
+    await new Promise((resolve) => setImmediate(resolve));
   });
-  assert.ok(100 < Math.ceil(450 * BULK_MINUTE_RESERVE), "100 left of 450 is under the reserve");
-  await guarded("/odds/live", {});
-  assert.deepEqual(sleeps, [], "a live request goes at once");
-  await guarded("/odds", { date: "2026-12-11" });
-  assert.equal(sleeps.length, 2, "the background request waited for room");
-  assert.deepEqual(sent, ["/odds/live", "/odds"]);
-  assert.equal(minute.left, 399, "each request counts against the minute until the next answer says otherwise");
+  // A sync sends 400 background requests at once.
+  const burst = Array.from({ length: 400 }, () => guarded("/odds", { date: "2026-12-11" }));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(pending.length, 400 - reserve, "only what leaves the reserve goes out");
+  // A live read goes at once, burst or not.
+  const live = guarded("/odds/live", {});
+  assert.equal(pending.length, 400 - reserve + 1);
+  // Answers come back: the rest go as room is freed.
+  while (pending.length > 0) pending.shift()();
+  await live;
+  for (let i = 0; i < 50 && pending.length === 0 && sleeps.length > 0; i++) await new Promise((resolve) => setImmediate(resolve));
+  while (pending.length > 0) {
+    pending.shift()();
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  await Promise.all(burst);
+  assert.ok(sleeps.length > 0, "the rest of the burst waited");
   // Unknown limits never hold anything back.
-  const open = withMinuteGuard(fetchJson, { left: () => null, limit: () => null, spend: () => undefined }, async () => assert.fail("no wait"));
+  const open = withMinuteGuard(async () => ({ response: [] }), { left: () => null, limit: () => null }, async () => assert.fail("no wait"));
   await open("/fixtures", { date: "2026-12-11" });
 });
 

@@ -14,7 +14,7 @@ import { GreyhoundRaces } from "../../../components/greyhound-races";
 import { ListSkeleton, LoadingSpinner, PageLoading } from "../../../components/loading-spinner";
 import { useToast } from "../../../components/toaster";
 import { MarketPriceHistory } from "../../../components/price-history";
-import { useRealtime } from "../../../components/realtime-provider";
+import { useLiveConnection, useRealtime } from "../../../components/realtime-provider";
 import { SportIcon } from "../../../components/sport-icon";
 import { TeamCrest } from "../../../components/team-crest";
 import { ApiError, apiFetch, type Bet, type BetAgain, type BuilderQuote, type LiveWait, type MarketPause, type MyBets, type OddsEvent, type OddsSelection, type OddsSettings, type PlaceBetsResponse, type SelectionQuote, type SlipInfo, type Sport } from "../../../lib/api";
@@ -943,6 +943,8 @@ function BetPage() {
         </nav>}
       </div>
 
+      {tab === "matches" ? <LiveDelayNotice /> : null}
+
       {tab === "matches" && !eventParam ? (
         <div className={`sport-switch-wrap${sportEdges.start ? " has-more-start" : ""}${sportEdges.end ? " has-more-end" : ""}`}>
           <div ref={sportRow} className="sport-switch" role="group" aria-label={t("Sport")}>
@@ -1463,17 +1465,23 @@ const MatchCard = memo(function MatchCard({
         onClick={() => (locked && !isSelected ? toast.info(t("Paused for a moment: this price returns when the bookmaker reopens it.")) : onPick(event, market.name, selection))}
         aria-pressed={isSelected}
         aria-disabled={locked && !isSelected}
-        aria-label={t(locked ? "{pick} at {odds}, {market}, {match}, suspended" : "{pick} at {odds}, {market}, {match}", { pick: pickLabel(selection.name, i18n), odds: selection.price.toFixed(2), market: ts(market.name), match: event.name })}
+        // A paused price isn't one it can be bet at: it isn't read out either.
+        aria-label={t(locked && !isSelected ? "{pick}, {market}, {match}, suspended" : "{pick} at {odds}, {market}, {match}", { pick: pickLabel(selection.name, i18n), odds: selection.price.toFixed(2), market: ts(market.name), match: event.name })}
       >
         <span className="odds-selection-name">{label}</span>
         <strong className={`odds-price${offBoard ? " is-held" : ""}`}>
+          {/* Paused or closed: a lock in place of the price, never the old price greyed out (it can't be bet at). A pick
+              already on the slip keeps its price beside the lock, so the Player sees what they took. */}
           {locked && !isSelected ? (
             <svg className="odds-lock" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" />
             </svg>
-          ) : null}
-          {offBoard && selection.price <= 1 ? "–" : selection.price.toFixed(2)}
-          {offBoard ? null : <PriceArrow move={moves.get(selection.id)} />}
+          ) : offBoard && selection.price <= 1 ? (
+            "–"
+          ) : (
+            selection.price.toFixed(2)
+          )}
+          {offBoard || (locked && !isSelected) ? null : <PriceArrow move={moves.get(selection.id)} />}
         </strong>
       </button>
     );
@@ -1856,6 +1864,33 @@ const LINE_MOVED: Record<string, string> = {
 const LINE_GONE = msg("This line is no longer available.");
 const lineMovedText = (reason: string | undefined) => LINE_MOVED[(reason ?? "").replace(/^after:/, "")] ?? LINE_GONE;
 
+/** How long the live stream may be down before the page says so (a quick reconnect shouldn't flash a notice). */
+const LIVE_DOWN_NOTICE_MS = 5_000;
+
+/**
+ * Said while the live stream is down: prices, scores and pauses may be behind until it reconnects. The slip still
+ * checks every price with the server before a bet goes in, so this is a warning, not a lock.
+ */
+function LiveDelayNotice() {
+  const { t } = useI18n();
+  const connected = useLiveConnection();
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (connected !== false) {
+      setShow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShow(true), LIVE_DOWN_NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [connected]);
+  if (!show) return null;
+  return (
+    <p className="bet-paused bm-note live-delay-notice" role="status">
+      {t("Live connection lost: prices and scores may be delayed. Reconnecting…")}
+    </p>
+  );
+}
+
 /**
  * A live match's paused markets: what paused them, which (the first few,
  * and the rest on a tap of "and N more"), and when they're back, counting
@@ -2157,12 +2192,21 @@ function BetSlip({
   const shortfall = info && tooLittle ? Math.ceil(totalStake - info.balance) : undefined;
   // A paused pick's price isn't one it can be bet at yet: its move is shown once it's back, not while it's paused.
   const priceShown = (item: SlipItem) => item.previousOdds !== undefined && !item.closed && !item.paused;
+  // Beside the pick its old price shows struck through whenever it moved, paused or not, so the slip never shows a new
+  // price (51.00 to 8.50) as if it had always been that.
+  const priceMarked = (item: SlipItem) => item.previousOdds !== undefined && !item.closed && !item.sp;
   const moved = items.some(priceShown);
   const priceMoved = moved || takeNewPrice;
   // What to do when a price moves between the tap and the bet going in (before kick-off; a live bet is only ever
   // placed at the price on the slip): "never" asks every time, "higher" takes a better price on its own.
   const priceChanges = PRICE_CHANGES;
   const movedItems = items.filter(priceShown);
+  // A moved price is accepted with a tap of its own before the slip can go: the first tap on the button takes the new
+  // prices (exactly these), the next places. Another move after that changes the key and asks again, so a price that
+  // changes as the Player taps never goes in unseen.
+  const movesKey = movedItems.map((item) => `${item.selectionId}:${item.previousOdds}>${item.odds}`).join("|");
+  const [acceptedMoves, setAcceptedMoves] = useState("");
+  const mustAccept = movesKey !== "" && movesKey !== acceptedMoves;
   /** What the slip would have returned at the prices it was added at, to show beside the new return. */
   const returnBefore = moved
     ? (() => {
@@ -2234,6 +2278,10 @@ function BetSlip({
   async function place(formEvent: FormEvent) {
     formEvent.preventDefault();
     if (placingRef.current || items.length === 0) return;
+    if (mustAccept) {
+      setAcceptedMoves(movesKey);
+      return;
+    }
     // Why the slip can't go yet pops up when they try, instead of sitting in the slip.
     if (blocker) {
       // Too little money: a tap on the message asks their Manager or Owner for more.
@@ -2459,14 +2507,14 @@ function BetSlip({
                     </button>
                   </div>
                   <div className="bet-slip-item-bottom">
-                    <span className={`bet-slip-odds${priceShown(item) ? " has-moved" : ""}`}>
+                    <span className={`bet-slip-odds${priceMarked(item) ? " has-moved" : ""}`}>
                       {item.closed ? (
                         <span className="error-text">{t("Closed")}</span>
                       ) : (
                         <>
-                          {priceShown(item) ? <s className="muted">{item.previousOdds!.toFixed(2)}</s> : null}
+                          {priceMarked(item) ? <s className="muted">{item.previousOdds!.toFixed(2)}</s> : null}
                           <strong>{item.sp ? "SP" : item.odds.toFixed(2)}</strong>
-                          {priceShown(item) ? <PriceArrow move={{ up: item.odds > item.previousOdds!, until: Infinity }} /> : null}
+                          {priceMarked(item) ? <PriceArrow move={{ up: item.odds > item.previousOdds!, until: Infinity }} /> : null}
                         </>
                       )}
                     </span>
@@ -2677,6 +2725,8 @@ function BetSlip({
                   : <LoadingSpinner label="Placing" size="small" />
                 : nothingToPlace
                   ? t("Nothing to place right now")
+                : mustAccept
+                  ? tn(movedItems.length, "Accept the new price", "Accept the new prices")
                 : priceMoved
                   ? t("Place at the new price · {amount}", { amount: formatMoney(totalStake) })
                   : system

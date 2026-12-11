@@ -22462,10 +22462,11 @@ button.candy-chip:disabled {
 .live-tracker-frame.is-failed { animation: none; }
 .live-tracker-reload { font-size: 0.8rem; margin-top: 4px; }
 
-/* A paused price: greyed, with a lock, and a short message when tapped. */
+/* A paused price: a lock where the price was (never the old price greyed out), and a short message when tapped. */
 .bm-pick.is-locked,
-.odds-button.is-locked { opacity: 0.55; cursor: not-allowed; }
-.odds-lock { width: 0.8em; height: 0.8em; margin-right: 3px; vertical-align: -0.05em; fill: none; stroke: currentColor; stroke-width: 2; }
+.odds-button.is-locked,
+.player-top-pick.is-locked { opacity: 0.55; cursor: not-allowed; }
+.odds-lock { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: currentColor; stroke-width: 2; }
 /* A row without prices takes no room for them. */
 .bm-odds.is-empty { display: none; }
 /* The team names open the match too. */

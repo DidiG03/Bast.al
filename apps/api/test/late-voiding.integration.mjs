@@ -391,6 +391,23 @@ test("a competition whose feed has been too far behind takes no live bets, and t
     assert.equal(stopped.liveSlowFeed, true);
     assert.equal(stopped.liveVersion, 1);
     await assert.rejects(place(quick), /paused right now/);
+    // The next price reading doesn't reopen it: "closed for the rest of this match" stays true (it used to clear on the next
+    // reading, so the message flashed during a goal pause and betting came back seconds later).
+    await sync.applyLiveOdds(quick.id, {
+      externalId: quick.externalId, stopped: false, finished: false, homeScore: 0, awayScore: 0, elapsed: 31, bookmakerUpdate: new Date().toISOString(),
+      markets: [{ key: "match_winner", name: "Match winner", sortOrder: 0, suspended: false, selections: [{ key: "home", name: "Home", odds: 2, sortOrder: 0 }, { key: "away", name: "Away", odds: 4, sortOrder: 1 }] }],
+    });
+    assert.equal((await prisma.event.findUniqueOrThrow({ where: { id: quick.id } })).liveSlowFeed, true, "still closed after a fresh reading");
+    assert.equal((await odds.events(actor, "live")).find((row) => row.id === quick.id)?.livePause, "slow");
+    await assert.rejects(place(quick), /paused right now/);
+    // No live tracker on the match: it closes at the same line a live slip is refused at (its lag plus the margin over the
+    // longest wait: 18 s + 3 s > 20 s), not only past LIVE_SLOW_MATCH_MS, so the list never shows open a match bets can't go on.
+    const untracked = await liveMatch("Untracked slow match", { league: "Quick League" });
+    await sync["stopIfSlow"](untracked.id, untracked.name, { lagMs: 18_000, lagMinMs: 5_000 });
+    assert.equal((await prisma.event.findUniqueOrThrow({ where: { id: untracked.id } })).liveSlowFeed, true, "closed at the bet-time line");
+    const fine = await liveMatch("Untracked fine match", { league: "Quick League" });
+    await sync["stopIfSlow"](fine.id, fine.name, { lagMs: 12_000, lagMinMs: 5_000 });
+    assert.equal((await prisma.event.findUniqueOrThrow({ where: { id: fine.id } })).liveSlowFeed, false, "a lag a wait covers stays open");
   } finally {
     process.env.LIVE_BET_ADAPTIVE_DELAY = "off";
     bets.lag = null;

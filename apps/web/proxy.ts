@@ -1,7 +1,7 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-const isPublicRoute = createRouteMatcher(["/sign-in(.*)", "/", "/.well-known/(.*)"]);
+const isPublicRoute = createRouteMatcher(["/sign-in(.*)", "/"]);
 const isSignUpRoute = createRouteMatcher(["/sign-up(.*)"]);
 const isApiRoute = createRouteMatcher(["/api/(.*)"]);
 

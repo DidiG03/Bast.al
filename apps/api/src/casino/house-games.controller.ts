@@ -17,6 +17,7 @@ import { MODES as ECLIPSE_MODES, PROFILES as ECLIPSE_PROFILES } from "./eclipse"
 import { GUESSES } from "./hilo";
 import { HouseGamesService } from "./house-games.service";
 import { LEVELS } from "./tower";
+import { BUYS as VAULT_BUYS, LEVELS as VAULT_LEVELS, VOLATILITIES as VAULT_VOLATILITIES } from "./vault";
 import { RISKS } from "./wheel";
 
 class StakeDto {
@@ -58,6 +59,42 @@ class EclipseSpinDto extends StakeDto {
   @IsOptional()
   @IsIn([...ECLIPSE_MODES])
   mode?: string;
+}
+
+class VaultSpinDto extends StakeDto {
+  @ApiProperty({ enum: VAULT_LEVELS, required: false, description: "The chance level: the spin costs this many bets and starts both bonus games about this many times as often. 1 (off) when left out." })
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([...VAULT_LEVELS])
+  level?: number;
+
+  @ApiProperty({ enum: VAULT_VOLATILITIES, required: false, description: "The volatility: low starts the bonus games more often and they pay less, high less often and they pay more. Standard when left out." })
+  @IsOptional()
+  @IsIn([...VAULT_VOLATILITIES])
+  volatility?: string;
+}
+
+class VaultGambleDto {
+  @ApiProperty({ required: false, description: "The win the page is showing, in ALL; refused if it's no longer the one open to double." })
+  @IsOptional()
+  @IsNumber()
+  amount?: number;
+}
+
+class VaultBuyDto extends StakeDto {
+  @ApiProperty({ enum: Object.keys(VAULT_BUYS), description: "Which of the shop's Coin Vault buys: low, standard, high, extreme or double (DOUBLE EXTREME)." })
+  @IsIn(Object.keys(VAULT_BUYS))
+  kind!: string;
+
+  @ApiProperty({ enum: VAULT_VOLATILITIES, required: false, description: "The volatility it plays at, which sets its price. Standard when left out." })
+  @IsOptional()
+  @IsIn([...VAULT_VOLATILITIES])
+  volatility?: string;
+
+  @ApiProperty({ enum: VAULT_LEVELS, required: false, description: "The chance level in play, only to hand back its sticky symbols; it doesn't change the buy." })
+  @IsOptional()
+  @IsIn([...VAULT_LEVELS])
+  level?: number;
 }
 
 class BaccaratDto extends StakeDto {
@@ -201,6 +238,37 @@ export class HouseGamesController {
   @Idempotent()
   clovSpin(@CurrentActor() actor: Actor, @Body() body: StakeDto) {
     return this.games.clovSpin(actor, body.bet);
+  }
+
+  @Get("vault")
+  @Roles(Role.PLAYER)
+  vaultState(@CurrentActor() actor: Actor) {
+    return this.games.vaultState(actor);
+  }
+
+  @Post("vault/spin")
+  @Roles(Role.PLAYER)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @Idempotent()
+  vaultSpin(@CurrentActor() actor: Actor, @Body() body: VaultSpinDto) {
+    return this.games.vaultSpin(actor, body.bet, (body.level ?? 1) as 1 | 2 | 5 | 10, (body.volatility ?? "standard") as "low" | "standard" | "high");
+  }
+
+  /** Double or nothing on the last Jungle Vault win. Like a spin, a repeated request gets the first answer back. */
+  @Post("vault/gamble")
+  @Roles(Role.PLAYER)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Idempotent()
+  vaultGamble(@CurrentActor() actor: Actor, @Body() body: VaultGambleDto) {
+    return this.games.vaultGamble(actor, body.amount);
+  }
+
+  @Post("vault/buy")
+  @Roles(Role.PLAYER)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Idempotent()
+  vaultBuy(@CurrentActor() actor: Actor, @Body() body: VaultBuyDto) {
+    return this.games.vaultBuy(actor, body.bet, body.kind as "low" | "standard" | "high" | "extreme" | "double", (body.volatility ?? "standard") as "low" | "standard" | "high", (body.level ?? 1) as 1 | 2 | 5 | 10);
   }
 
   @Get("baccarat")

@@ -4514,7 +4514,7 @@ button.odds-selection:hover,
 /* Player controls: the panels' squared corners, not pills (the Bet page's language). */
 .role-player .odds-selection,
 .role-player .bet-chip,
-.role-player button:not(.secondary):not(.text-button):not(.tab-button):not(.sport-option):not(.bet-mode-option):not(.bet-chip):not(.match-centre-tab):not(.quarry-spin):not(.quarry-turbo):not(.quarry-glass):not(.deep-cabinet *):not(.clov-cabinet *) {
+.role-player button:not(.secondary):not(.text-button):not(.tab-button):not(.sport-option):not(.bet-mode-option):not(.bet-chip):not(.match-centre-tab):not(.quarry-spin):not(.quarry-turbo):not(.quarry-glass):not(.deep-cabinet *):not(.clov-cabinet *):not(.vault-cabinet *) {
   border-radius: var(--radius-control, 10px);
 }
 

@@ -15,9 +15,9 @@ type Tx = Prisma.TransactionClient;
 type Team = { ownerId: string | null; managerId: string | null; ownerRate: Prisma.Decimal; managerRate: Prisma.Decimal };
 
 /** The games played through here, with their round kind and how the day's ledger line counts them. */
-export type HouseGame = Extract<CasinoGame, "wheel" | "baccarat" | "hilo" | "tower" | "crash" | "candy" | "reef" | "eclipse" | "quarry" | "deep" | "clov">;
-export const HOUSE_GAMES: readonly HouseGame[] = ["crash", "baccarat", "hilo", "wheel", "tower", "candy", "reef", "eclipse", "quarry", "deep", "clov"];
-export const HOUSE_KINDS: Record<HouseGame, CasinoPlayKind> = { wheel: "WHEEL", baccarat: "BACCARAT", hilo: "HILO", tower: "TOWER", crash: "CRASH", candy: "CANDY", reef: "REEF", eclipse: "ECLIPSE", quarry: "QUARRY", deep: "DEEP", clov: "CLOV" };
+export type HouseGame = Extract<CasinoGame, "wheel" | "baccarat" | "hilo" | "tower" | "crash" | "candy" | "reef" | "eclipse" | "quarry" | "deep" | "clov" | "vault">;
+export const HOUSE_GAMES: readonly HouseGame[] = ["crash", "baccarat", "hilo", "wheel", "tower", "candy", "reef", "eclipse", "quarry", "deep", "clov", "vault"];
+export const HOUSE_KINDS: Record<HouseGame, CasinoPlayKind> = { wheel: "WHEEL", baccarat: "BACCARAT", hilo: "HILO", tower: "TOWER", crash: "CRASH", candy: "CANDY", reef: "REEF", eclipse: "ECLIPSE", quarry: "QUARRY", deep: "DEEP", clov: "CLOV", vault: "VAULT" };
 const LEDGER_NAMES: Record<HouseGame, { name: string; one: string; many: string }> = {
   wheel: { name: "Money Wheel", one: "spin", many: "spins" },
   baccarat: { name: "Baccarat", one: "hand", many: "hands" },
@@ -30,8 +30,9 @@ const LEDGER_NAMES: Record<HouseGame, { name: string; one: string; many: string 
   quarry: { name: "Crystal Quarry", one: "spin", many: "spins" },
   deep: { name: "Fishin' Bonanza", one: "spin", many: "spins" },
   clov: { name: "5 Clover Fire", one: "spin", many: "spins" },
+  vault: { name: "Jungle Vault", one: "spin", many: "spins" },
 };
-const NAMES: Record<HouseGame, string> = { wheel: "Money Wheel", baccarat: "Baccarat", hilo: "Hi-Lo", tower: "Tower", crash: "Crash", candy: "Sweet Bonanza 2500", reef: "Great Blue TM", eclipse: "Zeus Vs Hades Gods Of War 250", quarry: "Crystal Quarry", deep: "Fishin' Bonanza", clov: "5 Clover Fire" };
+const NAMES: Record<HouseGame, string> = { wheel: "Money Wheel", baccarat: "Baccarat", hilo: "Hi-Lo", tower: "Tower", crash: "Crash", candy: "Sweet Bonanza 2500", reef: "Great Blue TM", eclipse: "Zeus Vs Hades Gods Of War 250", quarry: "Crystal Quarry", deep: "Fishin' Bonanza", clov: "5 Clover Fire", vault: "Jungle Vault" };
 
 /** Each game has its own line per Player per day in their balance ledger. */
 export const houseLedgerLineId = (game: HouseGame, playerId: string, at: Date) => `${game}_${playerId}_${dayKey(at)}`;
@@ -152,8 +153,10 @@ export class HouseService implements OnModuleInit, OnModuleDestroy {
     game: HouseGame,
     bet: number,
     bets: readonly number[],
-    play: (stakeCents: number, draw: (below: number) => number) => { payoutCents: number; record: R },
+    play: (stakeCents: number, draw: (below: number) => number, previous: unknown) => { payoutCents: number; record: R },
     price?: (betCents: number) => number,
+    /** Hands `play` the last round of this game the Player played (its stored record), read under the Player's lock: for games that carry something from spin to spin. */
+    withPrevious = false,
   ) {
     this.assertPlayer(actor);
     const betCents = await this.stakeCents(actor, game, bet, bets);
@@ -168,7 +171,10 @@ export class HouseService implements OnModuleInit, OnModuleDestroy {
       // A slot win still open to double or nothing is taken as it is: it's already in the balance.
       await tx.casinoGamble.deleteMany({ where: { playerId: actor.id } });
       await this.limits.assertCanPlace(actor.id, stakeCents / 100, 0, tx);
-      const { payoutCents, record } = play(betCents, this.draw);
+      const previous = withPrevious
+        ? ((await tx.casinoSpin.findFirst({ where: { playerId: actor.id, kind: HOUSE_KINDS[game] }, orderBy: { createdAt: "desc" }, select: { house: true } }))?.house ?? null)
+        : null;
+      const { payoutCents, record } = play(betCents, this.draw, previous);
       const net = dollars(payoutCents - stakeCents);
       const moved = await tx.user.updateMany({ where: { id: actor.id, balance: { gte: dollars(stakeCents) } }, data: { balance: { increment: net } } });
       if (moved.count === 0) throw new BadRequestException("Your balance is too low for this bet. Pick a smaller one, or ask your Manager for a top-up.");

@@ -6,6 +6,7 @@ import * as Candy from "./candy";
 import * as Crash from "./crash";
 import * as Deep from "./deep";
 import * as Clov from "./clov";
+import * as Vault from "./vault";
 import * as Eclipse from "./eclipse";
 import * as Hilo from "./hilo";
 import * as Quarry from "./quarry";
@@ -394,6 +395,153 @@ export class HouseGamesService {
     });
     const played = round as unknown as Clov.Round;
     return { id: result.id, balance: result.balance, bet, cost: result.stake, win: Clov.winCents(Math.round(bet * 100), played.win) / 100, round: Clov.record(played) };
+  }
+
+  // ——— Jungle Vault ———
+
+  async vaultState(actor: Actor) {
+    const basics = await this.house.basics(actor, "vault", Vault.BETS);
+    // The sticky symbols on the cells come from the last round, for every bet and chance level.
+    const carry = Vault.readCarry(basics.recent[0]?.round);
+    return {
+      ...basics,
+      // The history only needs each round's win and which bonus games it started.
+      recent: basics.recent.map((row) => {
+        const round = row.round as { win?: number; level?: number; coin?: { win: number; grand: boolean } | null; cat?: { win: number; grand: boolean } | null; gamble?: { staked: number; won: boolean } } | null;
+        return {
+          ...row,
+          round: round
+            ? {
+                game: "vault" as const,
+                /** A double or nothing (x2), not a round of the game. */
+                gamble: round.gamble ? { staked: round.gamble.staked, won: round.gamble.won } : null,
+                win: round.win ?? 0,
+                level: round.level ?? 1,
+                coin: round.coin ? { win: round.coin.win, grand: round.coin.grand } : null,
+                cat: round.cat ? { win: round.cat.win, grand: round.cat.grand } : null,
+              }
+            : null,
+        };
+      }),
+      /** The sticky symbols waiting on the cells, by "{bet in cents}:{chance level}", with ":low" or ":high" after it away from standard volatility. */
+      sticky: carry,
+      game: {
+        name: Vault.GAME_NAME,
+        bets: Vault.BETS,
+        levels: Vault.LEVELS,
+        volatilities: Vault.VOLATILITIES,
+        columns: Vault.COLUMNS,
+        rows: Vault.ROWS,
+        trigger: Vault.TRIGGER,
+        respins: Vault.RESPINS,
+        lineShapes: Vault.LINE_SHAPES,
+        /** What 2, 3, 4 and 5 panthers in a row pay, in times the bet. */
+        linePays: Vault.LINE_PAYS,
+        jackpots: Vault.JACKPOTS,
+        grand: Vault.GRAND,
+        maxWin: Vault.MAX_WIN,
+        coinValues: [Vault.COIN_VALUES[0][0], Vault.COIN_VALUES[Vault.COIN_VALUES.length - 1][0]],
+        fireValues: [Vault.FIRE_VALUES[0][0], Vault.FIRE_VALUES[Vault.FIRE_VALUES.length - 1][0]],
+        potMults: [Vault.POT_MULTS[0][0], Vault.POT_MULTS[Vault.POT_MULTS.length - 1][0]],
+        catMults: [Vault.CAT_MULTS[0][0], Vault.CAT_MULTS[Vault.CAT_MULTS.length - 1][0]],
+        stickySpins: [Vault.STICKY_SPINS[0], Vault.STICKY_SPINS[Vault.STICKY_SPINS.length - 1]],
+        payoutRate: Vault.PAYOUT_RATE,
+        /** What each shop buy costs, in bets, at each volatility. */
+        buyPrices: Vault.BUY_PRICES,
+      },
+    };
+  }
+
+  /**
+   * One paid spin at a chance level, settled at once with any bonus game it starts; the page plays it back from what
+   * this returns. The sticky symbols come from the Player's last round, read under their lock.
+   */
+  async vaultSpin(actor: Actor, bet: number, level: Vault.Level, volatility: Vault.Volatility = "standard") {
+    if (!Vault.isLevel(level)) throw new BadRequestException("Pick a chance level of x2, x5 or x10, or none");
+    if (!Vault.isVolatility(volatility)) throw new BadRequestException("Pick a low, standard or high volatility");
+    let played: (ReturnType<typeof Vault.record> & { open: Vault.Open | null }) | null = null;
+    const result = await this.house.instant(
+      actor,
+      "vault",
+      bet,
+      Vault.BETS,
+      (betCents, draw, previous) => {
+        const carry = Vault.readCarry(previous);
+        const key = Vault.stickyKey(betCents, level, volatility);
+        const round = Vault.play(level, carry[key] ?? Vault.emptyBoard(), draw, volatility);
+        played = { ...Vault.record(round, carry, key), open: Vault.openAfter(Vault.winCents(betCents, round.win), 0) };
+        return { payoutCents: Vault.winCents(betCents, round.win), record: { ...played, bet } };
+      },
+      (betCents) => Vault.costCents(betCents, level),
+      true,
+    );
+    const round = played as unknown as ReturnType<typeof Vault.record>;
+    return { id: result.id, balance: result.balance, bet, level, volatility, cost: result.stake, win: Vault.winCents(Math.round(bet * 100), round.win) / 100, round };
+  }
+
+  /**
+   * A bought Coin Vault at the Player's volatility, settled at once; the page plays it back from what this returns.
+   * The base game's sticky symbols are kept as they were.
+   */
+  async vaultBuy(actor: Actor, bet: number, kind: Vault.Buy, volatility: Vault.Volatility = "standard", level: Vault.Level = 1) {
+    if (!Vault.isBuy(kind)) throw new BadRequestException("Pick one of the shop's five buys");
+    if (!Vault.isLevel(level)) throw new BadRequestException("Pick a chance level of x2, x5 or x10, or none");
+    if (!Vault.isVolatility(volatility)) throw new BadRequestException("Pick a low, standard or high volatility");
+    let played: (ReturnType<typeof Vault.record> & { open: Vault.Open | null }) | null = null;
+    const result = await this.house.instant(
+      actor,
+      "vault",
+      bet,
+      Vault.BETS,
+      (betCents, draw, previous) => {
+        const carry = Vault.readCarry(previous);
+        // The sticky symbols waiting at this bet, chance level and volatility, handed back untouched so the board shows them again.
+        const round = Vault.buy(kind, carry[Vault.stickyKey(betCents, level, volatility)] ?? Vault.emptyBoard(), draw, volatility);
+        // The carry goes on as it was: a bought game touches no sticky symbols.
+        played = { ...Vault.record(round, carry, "bought"), carry, open: Vault.openAfter(Vault.winCents(betCents, round.win), 0) };
+        return { payoutCents: Vault.winCents(betCents, round.win), record: { ...played, bet, bought: kind } };
+      },
+      (betCents) => Vault.buyCents(betCents, kind, volatility),
+      true,
+    );
+    const round = played as unknown as ReturnType<typeof Vault.record>;
+    return { id: result.id, balance: result.balance, bet, level: 1, volatility, bought: kind, cost: result.stake, win: Vault.winCents(Math.round(bet * 100), round.win) / 100, round };
+  }
+
+  /**
+   * Double or nothing (x2) on the last Jungle Vault win, which is already in the balance: half the time it doubles,
+   * otherwise it's lost. Recorded like a round, with the win at risk as its stake. The sticky symbols carry on.
+   */
+  async vaultGamble(actor: Actor, amount?: number) {
+    const last = (await this.house.basics(actor, "vault", Vault.BETS, 1)).recent[0];
+    const open = Vault.readOpen(last?.round);
+    if (!last || !open) throw new BadRequestException("There's no win to double. Spin first.");
+    // The page says which win it's showing: another tab may have doubled or lost it since.
+    if (amount !== undefined && Math.round(amount * 100) !== open.cents) throw new BadRequestException("That win has changed. Spin again.");
+    // The chip the round was played at (its row's bet is what it cost), only to pass the stake checks.
+    const stored = Number((last.round as { bet?: unknown } | null)?.bet);
+    const bet = (Vault.BETS as readonly number[]).includes(stored) ? stored : Vault.BETS[0];
+    let outcome: { won: boolean; cents: number; open: Vault.Open | null } | null = null;
+    const result = await this.house.instant(
+      actor,
+      "vault",
+      bet,
+      Vault.BETS,
+      (betCents, draw, previous) => {
+        // Another spin or guess got in first: this one is off.
+        const now = Vault.readOpen(previous);
+        if (!now || now.cents !== open.cents || now.steps !== open.steps) throw new BadRequestException("That win has already been taken. Spin again.");
+        const won = draw(2) === 0;
+        const cents = won ? open.cents * 2 : 0;
+        outcome = { won, cents, open: won ? Vault.openAfter(cents, open.steps + 1) : null };
+        const carry = Vault.readCarry(previous);
+        return { payoutCents: cents, record: { gamble: { staked: open.cents / 100, won, step: open.steps + 1 }, win: cents / betCents, carry, open: outcome.open, bet } };
+      },
+      () => open.cents,
+      true,
+    );
+    const done = outcome as unknown as { won: boolean; cents: number; open: Vault.Open | null };
+    return { id: result.id, balance: result.balance, won: done.won, win: done.cents / 100, open: done.open ? { amount: done.open.cents / 100, steps: done.open.steps, stepsLeft: Vault.GAMBLE_STEPS - done.open.steps } : null };
   }
 
   // ——— Baccarat ———

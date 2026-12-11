@@ -45,6 +45,7 @@ const GAME_NAMES: Record<CasinoGameKey, string> = {
   quarry: "Crystal Quarry",
   deep: "Fishin' Bonanza",
   clov: "5 Clover Fire",
+  vault: "Jungle Vault",
 };
 
 export function PlayerActivityView({ data }: { data: PlayerActivity }) {

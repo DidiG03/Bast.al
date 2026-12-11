@@ -897,7 +897,7 @@ export type CasinoFreeSpins = { remaining: number; bet: number };
 /** Every Casino game, by the key its switches use (the API's CASINO_GAMES). */
 export type CasinoGame = "slot" | "book" | "roulette" | "blackjack" | "penalty" | "mines" | "plinko" | "dice" | "keno" | "coinflip" | "scratch" | HouseGameKey;
 /** Crash, Baccarat, Hi-Lo, Money Wheel, Tower and Sweet Bonanza 2500. */
-export type HouseGameKey = "crash" | "baccarat" | "hilo" | "wheel" | "tower" | "candy" | "reef" | "eclipse" | "quarry" | "deep" | "clov";
+export type HouseGameKey = "crash" | "baccarat" | "hilo" | "wheel" | "tower" | "candy" | "reef" | "eclipse" | "quarry" | "deep" | "clov" | "vault";
 
 export type CasinoState = {
   /** Why the slot can't be played (the Casino's reason, or the slot being off), or null. */
@@ -1802,6 +1802,86 @@ export type ClovState = HouseBasics<ClovRecord> & {
   };
 };
 export type ClovSpinResult = { id: string; balance: number; bet: number; cost: number; win: number; round: ClovRound };
+
+/** Jungle Vault's symbols: the Coin Vault's (coins, fire coins, jackpots, the pot and two mysteries) and Prowl's (panthers). */
+export type VaultSym = "COIN" | "FIRE" | "MINI" | "MINOR" | "MAJOR" | "POT" | "MYSTERY" | "JP_MYSTERY" | "CAT" | "CAT_MYSTERY" | "CAT_JP" | "CAT_MULT" | "CAT_MINI" | "CAT_MINOR" | "CAT_MAJOR";
+export type VaultJackpot = "MINI" | "MINOR" | "MAJOR";
+/** A cell: `value` and `mult` in times the bet; `left` a sticky symbol's spins to go (null: until its bonus game ends). */
+export type VaultCell = { sym: VaultSym; value?: number; mult?: number; left?: number | null };
+export type VaultBoard = Array<VaultCell | null>;
+export type VaultLevel = 1 | 2 | 5 | 10;
+/** Low starts the bonus games more often and they pay less; high less often and they pay more. */
+export type VaultVolatility = "low" | "standard" | "high";
+/** The shop's Coin Vault buys, LOW to DOUBLE EXTREME. */
+export type VaultBuy = "low" | "standard" | "high" | "extreme" | "double";
+export type VaultBonus = {
+  kind: "coin" | "cat";
+  start: VaultBoard;
+  respins: Array<{ landed: Array<{ cell: number; at: VaultCell }>; left: number }>;
+  opened: Array<{ cell: number; from: VaultSym; to: VaultCell }>;
+  mults: Array<{ cell: number; mult: number }>;
+  collected: Array<{ cell: number; sum: number; mult: number; value: number }>;
+  lines: Array<{ line: number; count: number; mult: number; win: number }>;
+  jackpots: Array<{ cell: number; jackpot: VaultJackpot; win: number }>;
+  end: VaultBoard;
+  grand: boolean;
+  win: number;
+};
+/** A spin, amounts in times the bet: the sticky symbols as it started, what landed, and any bonus games. */
+export type VaultRound = {
+  win: number;
+  level: VaultLevel;
+  held: VaultBoard;
+  expired: number[];
+  landed: VaultBoard;
+  coin: VaultBonus | null;
+  cat: VaultBonus | null;
+  total: number;
+  capped: boolean;
+  sticky: VaultBoard;
+  /** Every bet, chance level and volatility's sticky symbols after this spin, by "{bet in cents}:{level}", with ":low" or ":high" after it away from standard. */
+  carry: Record<string, VaultBoard>;
+  /** The win still open to double or nothing (x2), in cents, and how many times it has been doubled; null when none. */
+  open?: { cents: number; steps: number } | null;
+};
+export type VaultRecord = {
+  game: "vault";
+  win: number;
+  level?: VaultLevel;
+  coin?: { win: number; grand: boolean } | null;
+  cat?: { win: number; grand: boolean } | null;
+  /** A double or nothing (x2) on the last win, not a round of the game. */
+  gamble?: { staked: number; won: boolean } | null;
+};
+/** What an x2 did: doubled (won) or lost the win at risk; `open` is what can still be doubled. */
+export type VaultGambleResult = { id: string; balance: number; won: boolean; win: number; open: { amount: number; steps: number; stepsLeft: number } | null };
+export type VaultState = HouseBasics<VaultRecord> & {
+  sticky: Record<string, VaultBoard>;
+  game: {
+    name: string;
+    bets: number[];
+    levels: VaultLevel[];
+    volatilities?: VaultVolatility[];
+    /** What each shop buy costs, in bets, at each volatility. */
+    buyPrices?: Record<VaultVolatility, Record<VaultBuy, number>>;
+    columns: number;
+    rows: number;
+    trigger: number;
+    respins: number;
+    lineShapes: number[][];
+    linePays: [number, number, number, number];
+    jackpots: Record<VaultJackpot, number>;
+    grand: number;
+    maxWin: number;
+    coinValues: [number, number];
+    fireValues: [number, number];
+    potMults: [number, number];
+    catMults: [number, number];
+    stickySpins: [number, number];
+    payoutRate: number;
+  };
+};
+export type VaultSpinResult = { id: string; balance: number; bet: number; level: VaultLevel; volatility?: VaultVolatility; cost: number; win: number; round: VaultRound };
 
 export type BaccaratSide = "PLAYER" | "BANKER" | "TIE";
 export type BaccaratHand = { player: PlayingCard[]; banker: PlayingCard[]; playerTotal: number; bankerTotal: number; winner: BaccaratSide };

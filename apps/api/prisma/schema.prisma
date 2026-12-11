@@ -970,6 +970,8 @@ enum CasinoPlayKind {
   DEEP
   /// A spin of 5 Clover Fire (one spin a round: no free spins).
   CLOV
+  /// A paid spin of Jungle Vault with any bonus game it started (played out at once).
+  VAULT
 }
 
 /// A Player's provably fair seed pair, for Dice, Keno, Coin Flip and Scratch Cards. Each roll is the HMAC-SHA256

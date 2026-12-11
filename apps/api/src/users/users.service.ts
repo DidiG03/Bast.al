@@ -713,7 +713,7 @@ export class UsersService {
    * `lineId` is that line's id, `{game}_{playerId}_{day}`.
    */
   async casinoLineRounds(actor: Actor, id: string, lineId: string) {
-    const match = /^(casino|book|blackjack|roulette|mines|penalty|plinko|dice|keno|coinflip|scratch|wheel|baccarat|hilo|tower|crash|candy|reef|eclipse|quarry|deep|clov)_(.+)_(\d{4}-\d{2}-\d{2})$/.exec(lineId ?? "");
+    const match = /^(casino|book|blackjack|roulette|mines|penalty|plinko|dice|keno|coinflip|scratch|wheel|baccarat|hilo|tower|crash|candy|reef|eclipse|quarry|deep|clov|vault)_(.+)_(\d{4}-\d{2}-\d{2})$/.exec(lineId ?? "");
     if (!match || match[2] !== id) throw new NotFoundException("That line isn't on this account");
     const target = await this.prisma.user.findUnique({ where: { id }, select: { id: true, role: true } });
     if (!target) throw new NotFoundException("User not found");

@@ -1357,7 +1357,7 @@ export function CandyGame() {
             <p className="candy-rule-line">
               <CandyIcon cell="X10" />
               <span>
-                {t("In free spins, multiplier candies from {min}× to {max}× drop in too, and stay. When a free spin's tumbles end with a win, every multiplier on the board adds up and multiplies that spin's win. {count} or more lollipops in a free spin give {more} more.", {
+                {t("In free spins, multiplier candies from {min}× to {max}× drop in too. They don't burst, so they stay on the board through that spin's tumbles (not into the next spin). When the tumbles end with a win, every multiplier on the board adds up and multiplies that spin's candy wins. {count} or more lollipops in a free spin give {more} more.", {
                   min: state.game.multipliers[0],
                   max: state.game.multipliers[state.game.multipliers.length - 1],
                   count: state.game.scattersForMore,

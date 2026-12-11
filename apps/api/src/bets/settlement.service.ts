@@ -18,7 +18,7 @@ import { GoalRecord, isGoalMarket } from "./goals";
 import { LATE_CHECK_WAIT_MS, LATE_REASONS, LATE_RULE_VERSION, type LateDecision, type LateRecord, type LateTimeline, type SeenScore, cornerMarksOf, lateDecision, liveStateOf, timelineOf } from "./late";
 import { builderOutcome } from "./builder";
 import { systemOutcome } from "./system";
-import { accumulatorOutcome, gradeSelection, payoutFor } from "./grading";
+import { accumulatorOutcome, gradeSelection, payBlockedReason, payoutFor } from "./grading";
 import { teamOf } from "./team";
 import { formatAll } from "../money";
 
@@ -52,6 +52,7 @@ const movable = {
   managerId: true,
   ownerRate: true,
   managerRate: true,
+  voidReason: true,
 } satisfies Prisma.BetSelect;
 
 type MovableBet = Prisma.BetGetPayload<{ select: typeof movable }>;
@@ -450,6 +451,8 @@ export class SettlementService implements OnModuleInit, OnModuleDestroy {
       for (const selection of market.selections) {
         let grade: SelectionResult | null = null;
         if (event.status === EventStatus.CANCELLED) grade = SelectionResult.VOID;
+        // A pick taken off its market is void whatever the score (races grade their own non-runners below).
+        else if (selection.withdrawn && !race) grade = SelectionResult.VOID;
         // An outcome Super Admin settled by hand stays as they set it.
         else if (selection.resultSource === "manual") grade = selection.result;
         else if (race) grade = event.status === EventStatus.COMPLETED ? gradeRace(market.key, selection.key, raceResult, selection.withdrawn) : null;
@@ -779,6 +782,13 @@ export class SettlementService implements OnModuleInit, OnModuleDestroy {
         results.push({ betId: bet.id, playerId: bet.playerId, event: eventName, status: bet.status, void: true, reason: decision.reason, detail: decision.detail, balanceChange: 0 });
         continue;
       }
+      // A late void the rule in force no longer upholds is put back only by Super Admin's own re-check: the automatic
+      // sweep never turns a voided bet into a paid one. It stays void, and is listed for Super Admin to look at.
+      if (wasVoided && !actorId) {
+        this.logger.warn(`Late check (sweep): bet ${bet.id} on ${eventName} was voided (${bet.voidReason}) under an older rule and would stand now: left void for Super Admin's re-check`);
+        results.push({ betId: bet.id, playerId: bet.playerId, event: eventName, status: bet.status, void: false, reason: decision.reason, detail: decision.detail, balanceChange: 0 });
+        continue;
+      }
       await this.noteLate({ kind: "bet", id: bet.id, betId: bet.id, playerId: bet.playerId, live: bet.live, eventId, eventName, stake: Number(bet.stake) }, decision, "recheck", actorId, dryRun ? "dry-run" : "record");
       let balanceChange = 0;
       if (wasVoided) {
@@ -806,6 +816,8 @@ export class SettlementService implements OnModuleInit, OnModuleDestroy {
       const decision = decide(leg.live, leg.bet.placedAt, leg.selection.market.key, leg.selection.key, eventId);
       if (!decision) continue;
       const wasVoided = leg.result === SelectionResult.VOID;
+      // As for single bets: only Super Admin's re-check puts a late-voided leg back.
+      if (wasVoided && !decision.late && !actorId) continue;
       await this.noteLate({ kind: "leg", id: leg.id, betId: leg.betId, playerId: leg.bet.playerId, live: leg.live, eventId, eventName }, decision, "recheck", actorId, dryRun ? "dry-run" : "record");
       if (wasVoided && !decision.late) {
         // Back to waiting for its result, which settling the match again gives it.
@@ -1139,11 +1151,26 @@ export class SettlementService implements OnModuleInit, OnModuleDestroy {
     reinstate = false,
   ): Promise<Omit<Change, "eventName"> | null> {
     if (bet.status === status && bet.payout.equals(payout) && !voidReason && !reinstate) return null;
+    // A bet voided by hand or by the late check stays void: only Super Admin's own re-check may put it back.
+    if (bet.voidReason && status !== BetStatus.VOID && !(reinstate && actorId)) {
+      await this.refusePay(bet, status, `the bet was voided (${bet.voidReason})`, actorId);
+      return null;
+    }
+    if (status === BetStatus.WON) {
+      const blocked = await this.payBlocked(bet);
+      if (blocked) {
+        await this.refusePay(bet, status, blocked.reason, actorId);
+        // A single on a void pick is refunded instead, the way any void pick is; an accumulator waits for Super Admin.
+        if (!blocked.single || bet.status === BetStatus.VOID) return null;
+        return this.move(bet, BetStatus.VOID, bet.stake, null, actorId);
+      }
+    }
     const delta = payout.sub(bet.payout);
     const settledAt = status === BetStatus.OPEN ? { settledAt: null } : bet.status === BetStatus.OPEN || !bet.settledAt ? { settledAt: new Date() } : {};
     const moved = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.bet.updateMany({
-        where: { id: bet.id, status: bet.status, payout: bet.payout },
+        // Also unchanged since it was read: a void that landed meanwhile (by hand or the late check) is never paid over.
+        where: { id: bet.id, status: bet.status, payout: bet.payout, voidReason: bet.voidReason },
         data: { status, payout, ...settledAt, ...(voidReason ? { voidReason } : {}), ...(reinstate ? { voidReason: null } : {}) },
       });
       if (updated.count === 0) return false;
@@ -1164,6 +1191,31 @@ export class SettlementService implements OnModuleInit, OnModuleDestroy {
       return true;
     });
     return moved ? { betId: bet.id, playerId: bet.playerId, delta, status, voidReason } : null;
+  }
+
+  /** Whether a bet about to be settled as won must not be (see payBlockedReason), and whether it's a single. */
+  private async payBlocked(bet: MovableBet): Promise<{ reason: string; single: boolean } | null> {
+    const pick = { withdrawn: true, result: true, market: { select: { event: { select: { status: true } } } } } satisfies Prisma.SelectionSelect;
+    const row = await this.prisma.bet.findUnique({
+      where: { id: bet.id },
+      select: { voidReason: true, selection: { select: pick }, legs: { select: { result: true, voidReason: true, selection: { select: pick } } } },
+    });
+    if (!row) return { reason: "the bet no longer exists", single: false };
+    const single = row.legs.length === 0;
+    const picks = single
+      ? row.selection
+        ? [{ withdrawn: row.selection.withdrawn, result: row.selection.result, eventStatus: row.selection.market.event.status }]
+        : []
+      : row.legs.map((leg) => ({ withdrawn: leg.selection.withdrawn, result: leg.selection.result, eventStatus: leg.selection.market.event.status, leg: { result: leg.result, voidReason: leg.voidReason } }));
+    if (single && picks.length === 0) return { reason: "it has no pick", single: false };
+    const reason = payBlockedReason({ kind: single ? "single" : "multi", voidReason: row.voidReason }, picks);
+    return reason ? { reason, single } : null;
+  }
+
+  /** A payout the void guard stopped: logged loudly and kept in the audit log, since settlement should never have asked. */
+  private async refusePay(bet: MovableBet, status: BetStatus, reason: string, actorId: string | null) {
+    this.logger.error(`Refused to settle bet ${bet.id} as ${status}: ${reason}`);
+    await this.audit.log({ actorId, action: "bet.pay_refused", targetId: bet.playerId, metadata: { betId: bet.id, from: bet.status, to: status, reason } });
   }
 
   /** Records in the settlement journal what this move changes in the team's results. */

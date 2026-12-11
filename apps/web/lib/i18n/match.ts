@@ -19,7 +19,8 @@ const SENTENCE_WORD = /(?:^|\s)(?:is|are|was|were|be|been|not|must|should|can|ca
  * ("Bogota v Millonarios · Total cards 5.5: Under 5.5") before the description's own pattern was tried.
  */
 const CAPTURE: Record<string, string> = {
-  line: "([+-]?\\d+(?:\\.\\d+)?)",
+  // The API writes a minus as "−" (U+2212), as a price board does: "Handicap Arsenal −1".
+  line: "([+\\-−]?\\d+(?:\\.\\d+)?)",
   team: "([^·]+?)",
   home: "([^·]+?)",
   away: "([^·]+?)",

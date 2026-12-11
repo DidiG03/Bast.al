@@ -152,13 +152,13 @@ const LIVE_SENT_KEPT_MS = 30 * 60_000;
  * percentile (lagStats, over the last LIVE_LIMIT_DAYS days, from at least
  * LIVE_COMPETITION_MIN_GOALS goals) is offered before kick-off only. A shorter
  * delay lengthens the confirmation wait instead. LIVE_COMPETITION_MAX_LAG_MS=0
- * turns it off. Unset, the ceiling is the confirmation wait's maximum (20 s).
+ * turns it off. Unset, the ceiling is the confirmation wait's maximum (30 s).
  */
 function competitionMaxLagMs(): number {
   const set = process.env.LIVE_COMPETITION_MAX_LAG_MS;
   if (set === "0") return 0;
   if (set !== undefined && set !== "" && Number(set) > 0) return Number(set);
-  // The same ceiling as the confirmation wait (live-delay.ts), 20 s unless LIVE_BET_MAX_DELAY_MS says otherwise.
+  // The same ceiling as the confirmation wait (live-delay.ts), 30 s unless LIVE_BET_MAX_DELAY_MS says otherwise.
   return liveConfirmConfig().maxMs;
 }
 const LIVE_COMPETITION_MIN_GOALS = Number(process.env.LIVE_COMPETITION_MIN_GOALS) > 0 ? Number(process.env.LIVE_COMPETITION_MIN_GOALS) : 5;

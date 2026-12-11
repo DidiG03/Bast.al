@@ -76,15 +76,62 @@ export function hasUnknownSelections(event: OddsEvent, delta: LiveDelta | undefi
   return delta.prices.some(([id]) => !known.has(id));
 }
 
+/** What a match's own state says about taking bets: the fields of OddsEvent the slip and the board read. */
+export type MatchHold = Partial<Pick<OddsEvent, "bettable" | "livePause" | "pendingScore" | "allMarketsSuspended" | "marketPause" | "live">>;
+
+/** Pause reasons that hold the whole match, not just the markets named. */
+const MATCH_WIDE_PAUSES = new Set(["goal", "red", "var", "penalty"]);
+
+/**
+ * Whether a live match isn't taking bets on anything right now: paused or closed (by us, the feed or the bookmaker),
+ * a score our feed hasn't confirmed yet, every market off the board, or a goal (red card, VAR check) pause that's still
+ * running. `now` is the server's clock.
+ */
+export function matchHeld(state: MatchHold | undefined, now: number = Date.now()): boolean {
+  if (!state) return false;
+  if (state.bettable === false || state.livePause || state.pendingScore || state.allMarketsSuspended) return true;
+  const pause = state.marketPause;
+  return Boolean(pause && MATCH_WIDE_PAUSES.has(pause.reason) && Date.parse(pause.until) > now);
+}
+
+/** Whether one market of a live match is named in its running pause. */
+export function marketInPause(state: MatchHold | undefined, marketId: string | undefined, now: number = Date.now()): boolean {
+  const pause = state?.marketPause;
+  if (!pause || !marketId || Date.parse(pause.until) <= now) return false;
+  return Boolean(pause.ids?.includes(marketId));
+}
+
+/**
+ * The slip with every pick on a held match (matchHeld) paused, waiting for new prices. The same array comes back when
+ * nothing changed. Run whenever the list or an opened match is updated, so a pick on the slip can never stay open at a
+ * pre-goal price while its match shows "Score not confirmed yet · Paused".
+ */
+export function holdSlip(items: SlipItem[], stateOf: (eventId: string) => MatchHold | undefined, now: number = Date.now()): SlipItem[] {
+  let changed = false;
+  const next = items.map((item) => {
+    if (item.closed || item.sp || !item.live) return item;
+    const state = stateOf(item.eventId);
+    if (!matchHeld(state, now) && !marketInPause(state, item.marketId, now)) return item;
+    if (item.paused && item.awaitingPrice) return item;
+    changed = true;
+    return { ...item, paused: true, awaitingPrice: true };
+  });
+  return changed ? next : items;
+}
+
 /**
  * The slip with a push applied: a live pick takes its new price (keeping
  * the one it was added at, to show the move) and pauses while its match or
- * outcome isn't taking bets. `bettableNow` says whether a match takes bets
- * when the push didn't say (from the list). `recheck` is set when the push
+ * outcome isn't taking bets. `stateNow` is the match's state from the list
+ * when the push didn't say. `recheck` is set when the push
  * alone can't tell whether a pick is open (its match finished, or reopened
  * without a word on that pick): then the slip asks the API.
+ *
+ * A pick held by its match (a goal, a score not yet confirmed, a pause) waits for a price sent after the hold: it
+ * never reopens at the price it had before, only once the feed has priced it again. A changed price then shows
+ * against the old one, struck through, and the slip asks the Player to accept it before placing.
  */
-export function applyToSlip(items: SlipItem[], deltas: Map<string, LiveDelta>, bettableNow: (eventId: string) => boolean | undefined): { items: SlipItem[]; recheck: boolean } {
+export function applyToSlip(items: SlipItem[], deltas: Map<string, LiveDelta>, stateNow: (eventId: string) => MatchHold | undefined, now: number = Date.now()): { items: SlipItem[]; recheck: boolean } {
   const prices = new Map<string, { price: number; suspended: boolean }>();
   // A market taken off the board (paused after a corner, say) holds its picks even when their prices didn't move.
   const markets = new Map<string, boolean>();
@@ -107,19 +154,31 @@ export function applyToSlip(items: SlipItem[], deltas: Map<string, LiveDelta>, b
       const previous = item.previousOdds ?? item.odds;
       updated = { ...updated, odds: quote.price, previousOdds: previous === quote.price ? undefined : previous, live: true };
     }
-    const bettable = delta.header?.bettable ?? bettableNow(item.eventId);
-    let paused = item.paused;
-    if (bettable === false) paused = true;
-    else if (quote && bettable === true) paused = quote.suspended;
-    // The match reopened, or its state isn't on the list, with no word on this pick: ask.
-    else if (delta.header || (quote && bettable === undefined)) recheck = true;
+    const state: MatchHold | undefined = delta.header ? { ...stateNow(item.eventId), ...delta.header } : stateNow(item.eventId);
     const marketHeld = item.marketId ? markets.get(item.marketId) : undefined;
-    if (marketHeld === true) paused = true;
-    // Its market came back with no word on the pick's price: ask.
-    else if (marketHeld === false && paused && !quote) recheck = true;
+    const held = matchHeld(state, now) || marketInPause(state, item.marketId, now) || marketHeld === true;
+    let paused = item.paused;
+    let awaitingPrice = item.awaitingPrice;
+    if (held) {
+      paused = true;
+      awaitingPrice = true;
+    } else {
+      const bettable = state?.bettable;
+      if (quote && bettable === true) paused = quote.suspended;
+      // The match reopened, or its state isn't on the list, with no word on this pick: ask.
+      else if (delta.header || (quote && bettable === undefined)) recheck = true;
+      // Its market came back with no word on the pick's price: ask.
+      if (marketHeld === false && paused && !quote) recheck = true;
+      // Held before: open again only on a price sent now, after the hold, never on the one from before it.
+      if (awaitingPrice) {
+        if (quote && !quote.suspended && bettable !== false) awaitingPrice = false;
+        else paused = true;
+      }
+    }
     // Still paused: the slip asks why and until when (and whether another line took its place).
     if (paused) recheck = true;
-    if (paused !== item.paused) updated = { ...updated, paused, ...(paused ? {} : { pause: null, replacement: null }) };
+    if (paused !== item.paused || awaitingPrice !== item.awaitingPrice)
+      updated = { ...updated, paused, awaitingPrice: awaitingPrice || undefined, ...(paused ? {} : { pause: null, replacement: null }) };
     if (updated !== item) changed = true;
     return updated;
   });

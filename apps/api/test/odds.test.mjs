@@ -411,7 +411,7 @@ test("a goal pauses the goal markets; others stay open only if priced after it",
   assert.ok(eventPause({ reason: "red", marketKey: "cards_3_5", pricedSinceEvent: false, now: goalAt }));
   assert.equal(eventPause({ reason: "red", marketKey: "corners_9_5", pricedSinceEvent: false, now: goalAt }), null, "a red card leaves corners open");
   assert.equal(eventPause({ reason: "red", marketKey: "corners_9_5", pricedSinceEvent: true, now: goalAt }), null);
-  assert.equal(eventPause({ reason: "swing", marketKey: "goals_2_5", pricedSinceEvent: true, now: goalAt }).until.getTime() - goalAt.getTime(), 30_000);
+  assert.equal(eventPause({ reason: "swing", marketKey: "goals_2_5", pricedSinceEvent: true, now: goalAt }).until.getTime() - goalAt.getTime(), 20_000);
 });
 
 test("a paused market reopens on fresh prices after the event, never before 15 s; otherwise the fallback", () => {

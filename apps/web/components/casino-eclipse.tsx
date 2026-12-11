@@ -124,7 +124,7 @@ const SYMBOL_NAMES: Record<EclipseCell, Record<EclipseProfile, string>> = {
   SCATTER: { SUN: msg("Bonus portal"), MOON: msg("Bonus portal") },
 };
 
-const SIDE_NAMES: Record<EclipseProfile, string> = { SUN: msg("Sun"), MOON: msg("Moon") };
+const SIDE_NAMES: Record<EclipseProfile, string> = { SUN: msg("Sun (Hades)"), MOON: msg("Moon (Olympus)") };
 const MODE_NAMES: Record<EclipseMode, string> = {
   NORMAL: msg("Normal spin"),
   SPINS1: msg("Super spin 1"),
@@ -685,7 +685,7 @@ export function EclipseGame() {
               ?
             </button>
           </div>
-          <p className="muted report-subtitle">{t("5 reels of 5 rows, 15 lines, expanding eclipse wilds with multipliers up to 250×. Pick the Sun or the Moon.")}</p>
+          <p className="muted report-subtitle">{t("5 reels of 5 rows, 15 lines, expanding eclipse wilds with multipliers up to 250×. Pick a side: the Moon (Olympus) or the Sun (Hades).")}</p>
           <p className="game-keys-hint">{t("Press Space to spin, and again to stop the reels.")}</p>
         </div>
       </div>
@@ -1607,7 +1607,7 @@ function Rules({ game, bet, profile, onClose, i18n }: { game: EclipseState["game
         </div>
         {section(
           t("Two sides"),
-          <p style={{ margin: 0 }}>{t("Pick the Sun or the Moon. The pays and the normal spins are the same, and the look changes; on the Moon side free spins come more often but pay less on average, on the Sun side they come less often and pay more.")}</p>,
+          <p style={{ margin: 0 }}>{t("Pick a side: the Moon (Olympus, blue, high volatility) or the Sun (Hades, red, very high volatility). The pays and the normal spins are the same; only the look and the free spins differ. On the Moon side free spins come about twice as often but pay less on average; on the Sun side they come about half as often and pay about two and a half times as much.")}</p>,
         )}
         {section(
           t("Wilds and eclipses"),

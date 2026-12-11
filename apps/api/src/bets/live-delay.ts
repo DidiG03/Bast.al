@@ -19,7 +19,7 @@ export type LiveConfirmConfig = { marginMs: number; minMs: number; maxMs: number
 
 export function liveConfirmConfig(): LiveConfirmConfig {
   const minMs = envMs("LIVE_BET_DELAY_MS", 8_000);
-  const maxMs = Math.max(minMs, envMs("LIVE_BET_MAX_DELAY_MS", 20_000));
+  const maxMs = Math.max(minMs, envMs("LIVE_BET_MAX_DELAY_MS", 30_000));
   return { marginMs: envMs("LIVE_LAG_MARGIN_MS", 3_000), minMs, maxMs };
 }
 

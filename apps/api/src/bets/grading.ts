@@ -1,4 +1,4 @@
-import { BetStatus, Prisma, SelectionResult } from "@prisma/client";
+import { BetStatus, EventStatus, Prisma, SelectionResult } from "@prisma/client";
 import { GoalRecord, gradeGoalMarket, isGoalMarket } from "./goals";
 
 type Score = { home: number; away: number };
@@ -351,4 +351,40 @@ export function accumulatorOutcome(legs: Array<{ odds: Prisma.Decimal; result: S
   if (legs.some((leg) => leg.result === null)) return { status: BetStatus.OPEN, odds };
   if (live.length === 0) return { status: BetStatus.VOID, odds: new Prisma.Decimal(1) };
   return { status: BetStatus.WON, odds };
+}
+
+/** What the void-vs-paid guard needs to know about one pick of a bet (a single's selection, or an accumulator leg). */
+export type PickState = {
+  /** The pick was withdrawn from its market (a runner scratched, a line taken down). */
+  withdrawn: boolean;
+  /** The selection's own result. */
+  result: SelectionResult | null;
+  /** Its match's status. */
+  eventStatus: EventStatus;
+  /** For an accumulator leg: the leg's own result and void reason. */
+  leg?: { result: SelectionResult | null; voidReason: string | null };
+};
+
+/**
+ * Why a bet must not be paid as a win, or null when it may be. The last check before any money moves
+ * (SettlementService.move): a bet voided by hand or by the late check (a pick placed after a goal), or a single on a
+ * pick that was voided, withdrawn or whose match was cancelled, is never settled as won. An accumulator may still win
+ * with void legs (they count at 1.00), but never with a leg on a void pick that was itself graded a winner.
+ */
+export function payBlockedReason(bet: { kind: "single" | "multi"; voidReason: string | null }, picks: PickState[]): string | null {
+  if (bet.voidReason) return `the bet was voided (${bet.voidReason})`;
+  for (const pick of picks) {
+    const voidPick = pick.withdrawn || pick.result === SelectionResult.VOID || pick.eventStatus === EventStatus.CANCELLED;
+    if (bet.kind === "single") {
+      if (pick.eventStatus === EventStatus.CANCELLED) return "its match was cancelled";
+      if (pick.withdrawn) return "its pick was withdrawn";
+      if (pick.result === SelectionResult.VOID) return "its pick was voided";
+      if (pick.result !== SelectionResult.WON) return "its pick hasn't won";
+    } else if (voidPick && pick.leg && pick.leg.result === SelectionResult.WON) {
+      return "a leg on a void pick was counted as a winner";
+    } else if (pick.leg && pick.leg.result !== SelectionResult.VOID && pick.leg.voidReason) {
+      return "a voided leg was counted";
+    }
+  }
+  return null;
 }

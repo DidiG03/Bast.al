@@ -29,7 +29,7 @@ import { useConfirm } from "../../../components/confirm-dialog";
 import { showBalance, showPending } from "../../../components/balance-chip";
 import { useTopUpRequest } from "../../../components/top-up-request";
 import { breakPause, clockTitle, liveClock } from "../../../lib/live";
-import { applyDelta, applyToList, applyToSlip, byMatch, hasUnknownSelections } from "../../../lib/live-push";
+import { applyDelta, applyToList, applyToSlip, byMatch, hasUnknownSelections, holdSlip, matchHeld, type MatchHold } from "../../../lib/live-push";
 import { usePolling } from "../../../lib/use-polling";
 import { pickLabel } from "../../../lib/picks";
 import { serverNow } from "../../../lib/clock";
@@ -125,7 +125,9 @@ export default function BetPageRoute() {
 }
 
 function BetPage() {
-  const { getToken, userId } = useAuth();
+  // Clerk loads a moment after the page on a direct visit: until then getToken() answers null, and the first
+  // loads waited for a live event (20 s or more) to run again. They run once Clerk is ready instead.
+  const { getToken, userId, isLoaded: authLoaded } = useAuth();
   const i18n = useI18n();
   const { tl } = i18n;
   const { t, tn, ts } = i18n;
@@ -192,6 +194,15 @@ function BetPage() {
   // The countries ticked on the country filter (as the feed names them); none means every country.
   const [countries, setCountries] = useState<Set<string>>(() => new Set());
   const [search, setSearch] = useState("");
+  // A page the browser brings back from its back/forward cache (Safari does this) kept the last visit's search: a new
+  // visit starts with every match listed.
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setSearch("");
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
   /** "" = every day, "live" = playing now, otherwise a day's label (Today, Tomorrow, …). */
   const [day, setDay] = useState(() => (params.get("day") === "live" ? "live" : ""));
   const sportSeen = useRef(sport);
@@ -209,6 +220,9 @@ function BetPage() {
   /** Matches opened to show every market, and those markets once loaded. */
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [details, setDetails] = useState<Record<string, OddsEvent>>({});
+  /** A match's live state as the page has it now (an opened match's own, or the list's), for holding its slip picks. */
+  const matchStateRef = useRef<(eventId: string) => MatchHold | undefined>(() => undefined);
+  matchStateRef.current = (eventId: string) => details[eventId] ?? events?.find((event) => event.id === eventId);
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
   const slipRef = useRef<SlipItem[]>([]);
@@ -308,12 +322,15 @@ function BetPage() {
         if (quote.sp) return { ...item, closed: !quote.bettable, paused: false, sp: true };
         // Why it's paused, and the line that took its place if the feed moved on from it.
         const state = { pause: paused ? quote.pause ?? null : null, replacement: paused ? quote.replacement ?? null : null };
-        if (quote.price === item.odds) return { ...item, closed: false, paused, live: quote.live, ...state };
+        // Open on the server's fresh price: no longer waiting for one (a match the page still shows as held is held below).
+        const waiting = paused ? item.awaitingPrice : undefined;
+        if (quote.price === item.odds) return { ...item, closed: false, paused, awaitingPrice: waiting, live: quote.live, ...state };
         // Back on: the new price shows against the one it was added at, and the slip asks before placing at it.
         const previous = item.previousOdds ?? item.odds;
-        return { ...item, closed: false, paused, live: quote.live, odds: quote.price, previousOdds: previous === quote.price ? undefined : previous, ...state };
+        return { ...item, closed: false, paused, awaitingPrice: waiting, live: quote.live, odds: quote.price, previousOdds: previous === quote.price ? undefined : previous, ...state };
       }),
     );
+    setSlip((items) => holdSlip(items, matchStateRef.current, serverNow()));
   }, [getToken, toast, t]);
 
   /** Everything on the page again: the list (or only its live matches), every opened match, and the slip's prices. */
@@ -459,17 +476,26 @@ function BetPage() {
     return () => window.removeEventListener("storage", onStorage);
   }, [userId]);
 
+  // The list or an opened match moved on (a goal, a score not yet confirmed, a pause): every pick on a held match is
+  // paused on the slip at once, and waits for new prices.
+  useEffect(() => {
+    if (slipLoaded) setSlip((items) => holdSlip(items, matchStateRef.current, serverNow()));
+  }, [events, details, slipLoaded]);
+
   // A slip kept from last time is checked against today's prices once it's loaded.
   useEffect(() => {
     if (slipLoaded) void refreshSlip().catch(() => undefined);
   }, [slipLoaded, refreshSlip]);
 
+  /** Bumped by "Try again" after a first load failed. */
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (!authLoaded) return;
     loadInfo().catch((err) => {
       setFailed(true);
       toast.error(err instanceof Error ? err.message : t("Couldn't load your account"));
     });
-  }, [loadInfo, toast, t]);
+  }, [authLoaded, attempt, loadInfo, toast, t]);
 
   // Why this account can't bet right now (a suspended Manager, no team yet) is a warning, shown once.
   useEffect(() => {
@@ -506,17 +532,17 @@ function BetPage() {
 
   // On Open bets or Settled, the matches (live ones first) load behind, so going back to them is instant.
   useEffect(() => {
-    if (tab === "matches" || lists.current.live !== null) return;
+    if (!authLoaded || tab === "matches" || lists.current.live !== null) return;
     void loadEvents().catch(() => undefined);
-  }, [tab, loadEvents]);
+  }, [authLoaded, tab, loadEvents]);
 
   useEffect(() => {
-    if (tab !== "matches" || !listed) return;
+    if (!authLoaded || tab !== "matches" || !listed) return;
     loadEvents().catch((err) => {
       setFailed(true);
       toast.error(err instanceof Error ? err.message : t("Couldn't load the matches"));
     });
-  }, [tab, listed, loadEvents, toast, t]);
+  }, [authLoaded, attempt, tab, listed, loadEvents, toast, t]);
 
   // The sports row scrolls sideways on a narrow screen: a fade at either end shows there's more that way.
   const [sportEdges, setSportEdges] = useState({ start: false, end: false });
@@ -641,8 +667,8 @@ function BetPage() {
           }
           return next;
         });
-      const bettable = new Map(live.map((match) => [match.id, match.bettable]));
-      const { items, recheck } = applyToSlip(slipRef.current, deltas, (id) => bettable.get(id));
+      const states = new Map(live.map((match) => [match.id, match]));
+      const { items, recheck } = applyToSlip(slipRef.current, deltas, (id) => states.get(id) ?? detailsRef.current[id], serverNow());
       if (items !== slipRef.current) setSlip(items);
       if (recheck) {
         window.clearTimeout(slipRecheck.current);
@@ -910,7 +936,29 @@ function BetPage() {
 
   // The first time, rows shaped like the matches show until the account and the matches have loaded.
   if (!info || (tab === "matches" && listed && events === null && sport === "football"))
-    return failed ? null : (
+    return failed ? (
+      // A first load that failed (the server busy, a session being renewed): say so with a way to try again, never an
+      // empty page.
+      <div className="stack bet-page">
+        <div className="bet-page-head">
+          <h1>{t("Bet")}</h1>
+        </div>
+        <div className="card stack" role="alert">
+          <p style={{ margin: 0 }}>{t("Couldn't load the matches")}</p>
+          <div className="row">
+            <button
+              type="button"
+              onClick={() => {
+                setFailed(false);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              {t("Try again")}
+            </button>
+          </div>
+        </div>
+      </div>
+    ) : (
       <div className="stack bet-page">
         <div className="bet-page-head">
           <h1>{t("Bet")}</h1>
@@ -1026,7 +1074,14 @@ function BetPage() {
             <div className="bet-filter-bar">
             <div className="bet-filters">
               <div className="bet-filters-row">
-                <input type="search" placeholder={t("Search teams or leagues")} value={search} onChange={(e) => filter(() => setSearch(e.target.value))} aria-label={t("Search matches")} />
+                <input type="search" autoComplete="off" placeholder={t("Search teams or leagues")} value={search} onChange={(e) => filter(() => setSearch(e.target.value))} aria-label={t("Search matches")} />
+                {search.trim() ? (
+                  // The search is a filter like the others: shown as one, with a way to clear it, so a list with matches
+                  // missing never looks like the whole day.
+                  <button type="button" className="secondary is-small bet-search-badge" onClick={() => filter(() => setSearch(""))} aria-label={t("Clear the search")}>
+                    {t("Filtered: “{text}”", { text: search.trim() })} ✕
+                  </button>
+                ) : null}
                 {leagues.length > 1 ? (
                   <label className={`bet-league-filter${league ? " is-active" : ""}`} title={league || t("All leagues")}>
                     <svg className="bet-league-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -1455,7 +1510,8 @@ const MatchCard = memo(function MatchCard({
     // A pause still shows the last price, greyed out, and won't take the bet.
     // A dash is only for an outcome that has no price at all.
     const offBoard = event.live ? pickHeld(event, market, selection) : Boolean(market.suspended || selection.suspended);
-    const locked = !event.bettable || offBoard;
+    // Held as a whole (a goal, a score not confirmed yet, a pause, closed for a slow feed): every price is locked.
+    const locked = !event.bettable || offBoard || (event.live && matchHeld(event, serverNow()));
     return (
       <button
         key={selection.id}
@@ -1466,13 +1522,13 @@ const MatchCard = memo(function MatchCard({
         aria-pressed={isSelected}
         aria-disabled={locked && !isSelected}
         // A paused price isn't one it can be bet at: it isn't read out either.
-        aria-label={t(locked && !isSelected ? "{pick}, {market}, {match}, suspended" : "{pick} at {odds}, {market}, {match}", { pick: pickLabel(selection.name, i18n), odds: selection.price.toFixed(2), market: ts(market.name), match: event.name })}
+        aria-label={t(locked ? "{pick}, {market}, {match}, suspended" : "{pick} at {odds}, {market}, {match}", { pick: pickLabel(selection.name, i18n), odds: selection.price.toFixed(2), market: ts(market.name), match: event.name })}
       >
         <span className="odds-selection-name">{label}</span>
         <strong className={`odds-price${offBoard ? " is-held" : ""}`}>
-          {/* Paused or closed: a lock in place of the price, never the old price greyed out (it can't be bet at). A pick
-              already on the slip keeps its price beside the lock, so the Player sees what they took. */}
-          {locked && !isSelected ? (
+          {/* Paused or closed: a lock in place of the price, never the old price greyed out (it can't be bet at), on a
+              pick already on the slip too (the slip shows its lock as well, and the new price once it's back). */}
+          {locked ? (
             <svg className="odds-lock" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" />
             </svg>
@@ -1481,7 +1537,7 @@ const MatchCard = memo(function MatchCard({
           ) : (
             selection.price.toFixed(2)
           )}
-          {offBoard || (locked && !isSelected) ? null : <PriceArrow move={moves.get(selection.id)} />}
+          {offBoard || locked ? null : <PriceArrow move={moves.get(selection.id)} />}
         </strong>
       </button>
     );
@@ -1632,7 +1688,9 @@ const MatchCard = memo(function MatchCard({
         </div>
       </div>
       {pause ? <p className={`bet-paused bm-note${pause.tone}`}>{t(pause.text)}</p> : null}
-      {!over && event.live && event.marketPause ? <PauseBanner pause={event.marketPause} /> : null}
+      {/* Closed for the rest of the match (or its last minutes, or until the score is priced): a goal pause's
+          "Back within N s" under that would promise betting that isn't coming back, so it isn't shown. */}
+      {!over && event.live && event.marketPause && !closedForGood(event) ? <PauseBanner pause={event.marketPause} /> : null}
       {statsOpen ? (
         <div className="bm-stats">
           <MatchStatsPanel eventId={event.id} name={event.name} live={event.live} homeLogo={event.homeLogo} awayLogo={event.awayLogo} />
@@ -1800,6 +1858,11 @@ const PAUSE_TEXT: Record<string, string> = {
   score: msg("Live betting is closed until the bookmaker prices the latest score."),
   slow: msg("Live betting is closed for the rest of this match: our score feed for it is running too far behind."),
 };
+
+/** Live betting closed on a match until something other than time changes: no pause countdown shows beside it. */
+function closedForGood(event: Pick<OddsEvent, "livePause">): boolean {
+  return event.livePause === "slow" || event.livePause === "late" || event.livePause === "competition" || event.livePause === "score";
+}
 
 /** Another match to bet on while one's main market is paused. */
 type Suggestion = { id: string; name: string; live: boolean };
@@ -2510,6 +2573,15 @@ function BetSlip({
                     <span className={`bet-slip-odds${priceMarked(item) ? " has-moved" : ""}`}>
                       {item.closed ? (
                         <span className="error-text">{t("Closed")}</span>
+                      ) : item.paused && !item.sp ? (
+                        // Paused: a lock, never the price from before the pause (it can't be bet at). The new price shows
+                        // once it arrives, against the old one struck through, and the slip asks to accept it.
+                        <span className="bet-slip-lock" title={t("Paused")}>
+                          <svg className="odds-lock" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" />
+                          </svg>
+                          <span className="sr-only">{t("Paused")}</span>
+                        </span>
                       ) : (
                         <>
                           {priceMarked(item) ? <s className="muted">{item.previousOdds!.toFixed(2)}</s> : null}
@@ -2718,7 +2790,7 @@ function BetSlip({
               </div>
             ) : null}
             {/* Every pick paused, closed or gone: nothing would be staked, so there's nothing to press (the reason is above). */}
-            <button type="submit" className={`bet-place${blocker ? " is-blocked" : ""}`} disabled={placing || nothingToPlace} aria-disabled={Boolean(blocker)}>
+            <button type="submit" className={`bet-place${blocker ? " is-blocked" : ""}`} disabled={placing || nothingToPlace || paused.length > 0} aria-disabled={Boolean(blocker)}>
               {placing
                 ? hasLive
                   ? <LiveCountdown deadline={deadline} />

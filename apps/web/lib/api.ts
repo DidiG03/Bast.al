@@ -429,8 +429,22 @@ export async function liveToken(token: string | null | undefined): Promise<strin
   if (typeof window === "undefined" || !token) return token ?? null;
   const exp = tokenExpiry(token);
   if (exp === null || exp - Date.now() >= TOKEN_MIN_LIFE_MS) return token;
-  const clerk = (window as unknown as { Clerk?: { session?: { getToken: (options: { skipCache: boolean }) => Promise<string | null> } | null } }).Clerk;
-  return (await clerk?.session?.getToken({ skipCache: true }).catch(() => null)) ?? token;
+  return (await freshToken()) ?? token;
+}
+
+type ClerkWindow = { Clerk?: { session?: { getToken: (options: { skipCache: boolean }) => Promise<string | null> } | null } };
+
+/**
+ * Browser only: a newly issued token, straight from Clerk. While Clerk is in the middle of renewing the session it can
+ * answer null for a moment, so it's asked once more shortly after rather than giving up.
+ */
+export async function freshToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  const ask = () => (window as unknown as ClerkWindow).Clerk?.session?.getToken({ skipCache: true }).catch(() => null) ?? Promise.resolve(null);
+  const first = await ask();
+  if (first) return first;
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  return ask();
 }
 
 export async function apiFetch<T>(
@@ -461,10 +475,10 @@ export async function apiFetch<T>(
 
   // A sign-in token that ran out on the way (the page was open a while, or a live bet waited): once more with a fresh one.
   // An action carries its Idempotency-Key, so it still runs only once.
+  // A refusal is never a reason by itself to leave the page or clear the slip: the caller shows it as a message.
   if (res.status === 401 && typeof window !== "undefined" && !retried) {
-    const clerk = (window as unknown as { Clerk?: { session?: { getToken: (options: { skipCache: boolean }) => Promise<string | null> } | null } }).Clerk;
-    const fresh = await clerk?.session?.getToken({ skipCache: true }).catch(() => null);
-    if (fresh && fresh !== token) return apiFetch<T>(path, fresh, { ...init, retried: true });
+    const fresh = await freshToken();
+    if (fresh) return apiFetch<T>(path, fresh, { ...init, retried: true });
   }
 
   if (!res.ok) {
@@ -580,7 +594,7 @@ export type OddsEvent = {
   /** Before kick-off, or live with fresh in-play prices. */
   bettable: boolean;
   /** Live only: why the whole match isn't taking bets right now, if it isn't ("competition": its feed is too slow for live betting). */
-  livePause?: "late" | "feed" | "competition" | "bookmaker" | null;
+  livePause?: "late" | "feed" | "competition" | "bookmaker" | "score" | "slow" | null;
   /** Live only: markets paused after something in the match (a goal, a card…), for the banner. */
   marketPause?: MarketPause | null;
   /** In play. Prices are the feed's live prices less the team margin. */

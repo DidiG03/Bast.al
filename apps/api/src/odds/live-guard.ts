@@ -15,9 +15,9 @@ export const GOAL_COOLDOWN_MS = ms("LIVE_GOAL_COOLDOWN_MS", 90_000);
 /** The least a goal (a red card, a VAR check) pauses the markets it changes, however quickly the prices catch up. */
 export const GOAL_MIN_PAUSE_MS = ms("LIVE_GOAL_MIN_PAUSE_MS", 15_000);
 /** After a big jump in the main prices, which usually means a red card or a penalty. */
-export const SWING_COOLDOWN_MS = ms("LIVE_SWING_COOLDOWN_MS", 30_000);
+export const SWING_COOLDOWN_MS = ms("LIVE_SWING_COOLDOWN_MS", 20_000);
 /** After the bookmaker reopens a match it had blocked. */
-export const REOPEN_COOLDOWN_MS = ms("LIVE_REOPEN_COOLDOWN_MS", 15_000);
+export const REOPEN_COOLDOWN_MS = ms("LIVE_REOPEN_COOLDOWN_MS", 10_000);
 /**
  * How far a match-result outcome's chance (1 / price) has to move between two
  * readings to count as a jump: 0.12 = 12 percentage points, e.g. a home win

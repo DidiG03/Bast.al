@@ -159,10 +159,10 @@ test("(e) a market the feed hasn't priced live for a while is off the board; so 
   assert.ok((await odds.event(actor, match.id)).markets.some((market) => market.key === "cards_3_5"), "another competition keeps its cards");
 });
 
-test("a competition whose goals reach the site 15 s or more late is pre-match only", async () => {
+test("a competition whose goals reach the site later than the longest wait is pre-match only", async () => {
   const slow = await liveMatch("Slow feed", "Slow League");
   await sync.applyLiveOdds(slow.id, reading(0, 0, board({ home: 2.1, draw: 3.2, away: 3.6 }, { over: 1.8, under: 2 }, { over: 2, under: 1.8 })));
-  for (let i = 1; i <= 5; i++) await prisma.goalSeen.create({ data: { eventId: slow.id, homeScore: i, awayScore: 0, source: "odds", lagMs: 22_000, lagMinMs: 20_000 } });
+  for (let i = 1; i <= 5; i++) await prisma.goalSeen.create({ data: { eventId: slow.id, homeScore: i, awayScore: 0, source: "odds", lagMs: 34_000, lagMinMs: 32_000 } });
   odds.limitsKept = null;
   assert.equal(await open(slow, "match_winner"), false);
   const [listed] = (await odds.events({ id: player.id, role: "PLAYER", parentId: player.parentId }, "live")).filter((event) => event.id === slow.id);

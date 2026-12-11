@@ -406,4 +406,8 @@ export const money: Record<string, string> = {
   "We asked your Manager or Owner for {amount}. You'll get a notification when the money arrives.": "I kërkuam Menaxherit ose Pronarit tënd {amount}. Do të marrësh njoftim kur të vijnë paratë.",
   "How much? (optional)": "Sa? (nuk është e detyrueshme)",
   "Send request": "Dërgo kërkesën",
+  "You're already signed in.": "Je tashmë i identifikuar.",
+  "Continue to the dashboard": "Vazhdo te paneli",
+  "The sign-in form couldn't load. Check your connection and try again.": "Forma e hyrjes nuk u ngarkua. Kontrollo lidhjen dhe provo sërish.",
+  "Your session ended. Sign in again to carry on.": "Seanca jote mbaroi. Hyr sërish për të vazhduar.",
 };

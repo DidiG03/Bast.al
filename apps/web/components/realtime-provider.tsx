@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { liveToken, type NotificationItem } from "../lib/api";
+import { freshToken, liveToken, type NotificationItem } from "../lib/api";
 import type { LiveDelta } from "../lib/live-push";
 
 /** Mirrors the API's RealtimeEvent, plus `resync` which fires after a dropped stream comes back. */
@@ -94,9 +94,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         });
         // Refused for the token all the same (it ran out on the way): once more at once with a fresh one, rather than backing off.
         if (response.status === 401) {
-          const fresh = await getToken({ skipCache: true }).catch(() => null);
+          const fresh = await freshToken();
           if (stopped || controller !== mine) return;
-          if (fresh && fresh !== token) {
+          if (fresh) {
             response = await fetch("/api/backend/realtime/stream", {
               headers: { Accept: "text/event-stream", Authorization: `Bearer ${fresh}` },
               cache: "no-store",

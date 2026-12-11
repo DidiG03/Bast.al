@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import type { OddsEvent, OddsSelection, Sport } from "../lib/api";
 import { serverNow } from "../lib/clock";
 import { clockTitle, liveClock } from "../lib/live";
+import { matchHeld } from "../lib/live-push";
 import { pickLabel } from "../lib/picks";
 import { MAX_SLIP, addToSlip, readSlip } from "../lib/slip";
 import { dayKey, isDaysFromToday } from "../lib/time";
@@ -133,7 +134,7 @@ export function HomeEventCard({ event, sport, showSport }: { event: OddsEvent; s
       {selections.length > 0 ? (
         <div className={`player-top-prices has-${selections.length}`}>
           {selections.map((selection) => {
-            const off = !event.bettable || Boolean(market?.suspended || selection.suspended) || selection.price <= 1;
+            const off = !event.bettable || (event.live && matchHeld(event, serverNow())) || Boolean(market?.suspended || selection.suspended) || selection.price <= 1;
             const label = shortPick(selection, { t, ts });
             return (
               <button
@@ -143,7 +144,7 @@ export function HomeEventCard({ event, sport, showSport }: { event: OddsEvent; s
                 // A paused price says so when tapped rather than doing nothing.
                 aria-disabled={off}
                 onClick={() => (off ? toast.info(t("Paused for a moment: this price returns when the bookmaker reopens it.")) : choose(selection))}
-                aria-label={t(off && !picked.has(selection.id) ? "{pick}, {market}, {match}, suspended" : "{pick} at {odds}, {market}, {match}", {
+                aria-label={t(off ? "{pick}, {market}, {match}, suspended" : "{pick} at {odds}, {market}, {match}", {
                   pick: label,
                   odds: selection.price.toFixed(2),
                   market: ts(market?.name),
@@ -153,7 +154,7 @@ export function HomeEventCard({ event, sport, showSport }: { event: OddsEvent; s
                 <span className="odds-selection-name">{label}</span>
                 {/* Paused: a lock in place of the price, never the old price greyed out. */}
                 <span>
-                  {off && !picked.has(selection.id) ? (
+                  {off ? (
                     <svg className="odds-lock" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" />
                     </svg>

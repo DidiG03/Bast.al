@@ -1,12 +1,14 @@
 "use client";
 
-import { ClerkLoading, SignIn, useAuth, useClerk } from "@clerk/nextjs";
+import { ClerkDegraded, ClerkFailed, ClerkLoading, SignIn, useAuth, useClerk } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
 import { useI18n } from "./i18n-provider";
 import { useTheme } from "./theme-provider";
 
 /** After this long with the form still not drawn, a line says what's going on. */
 const SLOW_FORM_MS = 8_000;
+/** Signed in already but still here after this long (Clerk's own move to the dashboard didn't happen): a button does it. */
+const SIGNED_IN_STUCK_MS = 1_500;
 
 /** Clerk can't read CSS variables, so these mirror the admin palette in admin.css. */
 const PALETTE = {
@@ -21,12 +23,15 @@ export function SignInForm() {
   const { isLoaded, isSignedIn } = useAuth();
   const { signOut } = useClerk();
   const [slow, setSlow] = useState(false);
+  const [stuck, setStuck] = useState(false);
+  // Sent here after Clerk couldn't check the session (proxy.ts, `?session=expired`): a line says so above the form.
+  const [expired] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("session") === "expired");
   // Sent here by Sign out before Clerk had finished (UserMenu, `?signed-out=1`): the session is ended here, and the
   // form isn't drawn meanwhile, or Clerk would take the still-open session straight back to the dashboard.
   const [pending, setPending] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("signed-out"));
   useEffect(() => {
     // Taken off the address, so a reload after signing in again doesn't end that new session.
-    if (pending) window.history.replaceState(null, "", window.location.pathname);
+    if (pending || expired) window.history.replaceState(null, "", window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -43,10 +48,50 @@ export function SignInForm() {
     return () => window.clearTimeout(timer);
   }, [isLoaded]);
 
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || pending) return;
+    const timer = window.setTimeout(() => setStuck(true), SIGNED_IN_STUCK_MS);
+    return () => window.clearTimeout(timer);
+  }, [isLoaded, isSignedIn, pending]);
+
   if (pending && isLoaded && isSignedIn) return <p className="muted sign-in-note">{t("Signing out…")}</p>;
+  // Already signed in: Clerk's form has nothing to ask and draws nothing, which left this page empty when its move on
+  // to the dashboard didn't go through. A full page load (not the router) renews the session cookie on the way.
+  if (isLoaded && isSignedIn && stuck) {
+    return (
+      <div className="stack sign-in-note">
+        <p className="muted">{t("You're already signed in.")}</p>
+        <div className="row">
+          {/* A full page load on purpose: only that renews the session cookie (Clerk's handshake); the router can't. */}
+          {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
+          <button type="button" onClick={() => window.location.assign("/dashboard")}>
+            {t("Continue to the dashboard")}
+          </button>
+          <button type="button" className="secondary" onClick={() => void signOut().catch(() => undefined).finally(() => window.location.replace("/sign-in"))}>
+            {t("Sign out")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const failed = (
+    <div className="stack sign-in-note" role="alert">
+      <p>{t("The sign-in form couldn't load. Check your connection and try again.")}</p>
+      <div className="row">
+        <button type="button" onClick={() => window.location.reload()}>
+          {t("Try again")}
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <>
+      {expired ? <p className="muted sign-in-note">{t("Your session ended. Sign in again to carry on.")}</p> : null}
+      {/* Clerk couldn't start (its script blocked or failed to load): no form will come, so say so and offer a retry. */}
+      <ClerkFailed>{failed}</ClerkFailed>
+      <ClerkDegraded>{failed}</ClerkDegraded>
       {/* Clerk draws the form a second or two after the page: its shape holds the space meanwhile. */}
       <ClerkLoading>
         {slow ? <p className="muted sign-in-note">{t("The sign-in form is taking a while to load. Check your connection, or reload the page.")}</p> : null}

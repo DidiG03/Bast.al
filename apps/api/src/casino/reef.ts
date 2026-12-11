@@ -25,10 +25,17 @@ export const ROWS = 3;
 export const LINES = 25;
 /** What a spin on all 25 lines costs, in ALL, like every Casino game. A line bet is a 25th of it. */
 export const BETS = [50, 100, 250, 500, 1000, 2500] as const;
-/** What spins pay back on average, in percent of what they cost, as measured by scripts/reef-rtp.mjs. */
-export const PAYOUT_RATE = 85.6;
-/** The most a spin pays: this many times what it cost. */
-export const MAX_WIN = 5000;
+/**
+ * What spins pay back on average, in percent of what they cost: worked out exactly over every stop of the five reels
+ * (85.545%; test/reef.test.mjs checks it), and measured by scripts/reef-rtp.mjs.
+ */
+export const PAYOUT_RATE = 85.5;
+/**
+ * The most a spin pays: this many times what it cost. It's the game's real top (five orcas on a line with the best
+ * board around them, found by trying every stop of the five reels), not a cap nothing reaches: each reel shows at most
+ * one orca, so the 5000× this used to say could never happen. test/reef.test.mjs checks it.
+ */
+export const MAX_WIN = 138.48;
 
 /** The symbols, best paying first. MANTA is drawn as the orca, OCTOPUS as the shark and CRAB as the starfish; SHELL is the pearl shell, an ordinary line symbol. */
 export const SYMBOLS = ["MANTA", "TURTLE", "SHELL", "OCTOPUS", "CRAB", "ACE", "QUEEN", "TEN", "NINE"] as const;

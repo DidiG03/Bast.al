@@ -401,9 +401,9 @@ test("a competition whose feed has been too far behind takes no live bets, and t
     assert.equal((await odds.events(actor, "live")).find((row) => row.id === quick.id)?.livePause, "slow");
     await assert.rejects(place(quick), /paused right now/);
     // No live tracker on the match: it closes at the same line a live slip is refused at (its lag plus the margin over the
-    // longest wait: 18 s + 3 s > 20 s), not only past LIVE_SLOW_MATCH_MS, so the list never shows open a match bets can't go on.
+    // longest wait: 28 s + 3 s > 30 s), not only past LIVE_SLOW_MATCH_MS, so the list never shows open a match bets can't go on.
     const untracked = await liveMatch("Untracked slow match", { league: "Quick League" });
-    await sync["stopIfSlow"](untracked.id, untracked.name, { lagMs: 18_000, lagMinMs: 5_000 });
+    await sync["stopIfSlow"](untracked.id, untracked.name, { lagMs: 28_000, lagMinMs: 5_000 });
     assert.equal((await prisma.event.findUniqueOrThrow({ where: { id: untracked.id } })).liveSlowFeed, true, "closed at the bet-time line");
     const fine = await liveMatch("Untracked fine match", { league: "Quick League" });
     await sync["stopIfSlow"](fine.id, fine.name, { lagMs: 12_000, lagMinMs: 5_000 });
@@ -420,7 +420,7 @@ test("placing a bet answers with the balance after it, for the top bar", async (
   assert.equal(placed.balance, await balance());
 });
 
-test("bets the late check voided under an older rule, that the rule in force lets stand, are put back and settled on the result: a win paid, a loss lost", async () => {
+test("bets the late check voided under an older rule, that the rule in force lets stand, stay void in the automatic sweep and are put back only by Super Admin's re-check: a win paid, a loss lost", async () => {
   const match = await liveMatch("Put back");
   const placed = await place(match);
   const won = await reload(placed.bets[0].id);
@@ -436,7 +436,13 @@ test("bets the late check voided under an older rule, that the rule in force let
   // The rule in force lets both stand: they were placed before the goal.
   const before = await balance();
   settlement.sweptAt = 0;
-  const done = await settlement.recheckLate({ since: new Date(Date.now() - 86_400_000), unchecked: true });
+  // The automatic sweep never turns a void into a payout (bet vorho9fb): both stay void, refunds unchanged.
+  const swept = await settlement.recheckLate({ since: new Date(Date.now() - 86_400_000), unchecked: true });
+  assert.equal(swept.reinstated, 0);
+  assert.equal((await reload(won.id)).status, "VOID");
+  assert.equal(await balance(), before);
+  // Super Admin's re-check puts them back and settles them.
+  const done = await settlement.recheckLate({ since: new Date(Date.now() - 86_400_000), unchecked: true, actorId: admin.id });
   assert.equal(done.reinstated, 2);
   const paid = await reload(won.id);
   assert.equal(paid.status, "WON", "put back and settled: the home side won");

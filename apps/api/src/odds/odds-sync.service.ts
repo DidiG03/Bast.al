@@ -147,7 +147,7 @@ const ALL_PRICED_MAX_PAGES = Number(process.env.API_FOOTBALL_ALL_PRICED_MAX_PAGE
  * went in (GoalSeen.lagMinMs) takes no more live bets: no wait a Player
  * would sit through covers that feed. LIVE_SLOW_MATCH_MS=0 turns it off.
  */
-const LIVE_SLOW_MATCH_MS = process.env.LIVE_SLOW_MATCH_MS === "0" ? Infinity : Number(process.env.LIVE_SLOW_MATCH_MS) || 20_000;
+const LIVE_SLOW_MATCH_MS = process.env.LIVE_SLOW_MATCH_MS === "0" ? Infinity : Number(process.env.LIVE_SLOW_MATCH_MS) || 30_000;
 /** A goal the feed's timeline didn't have yet is timed again this much later. */
 const LAG_RETRY_MS = 45_000;
 /**

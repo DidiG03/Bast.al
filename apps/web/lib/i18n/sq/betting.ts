@@ -614,4 +614,6 @@ export const betting: Record<string, string> = {
   "Top leagues": "Kampionatet kryesore",
   "Other leagues": "Kampionatet e tjera",
   "All matches": "Të gjitha ndeshjet",
+  "Clear the search": "Pastro kërkimin",
+  "Filtered: “{text}”": "Filtruar: “{text}”",
 };

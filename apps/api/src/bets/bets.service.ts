@@ -620,7 +620,7 @@ export class BetsService {
    * Live picks wait before they're accepted, so nobody can bet on a goal they've
    * seen before the feed has. The wait is that competition's measured goal lag
    * plus LIVE_LAG_MARGIN_MS (3 s), never under LIVE_BET_DELAY_MS (8 s) and
-   * never over LIVE_BET_MAX_DELAY_MS (20 s). See live-delay.ts.
+   * never over LIVE_BET_MAX_DELAY_MS (30 s). See live-delay.ts.
    *
    * When the slip comes in, each live football match is read straight from the
    * feed (its fixture and timeline, FeedMark), and again at the end of the wait
@@ -1039,7 +1039,7 @@ export class BetsService {
    * Live football matches with no second, faster score source (no SportScore
    * link, so no early goal pause): our only warning of a goal is the odds
    * feed itself. A Player's open live stake on such a match is capped at
-   * LIVE_UNCOVERED_MAX_STAKE (500 ALL by default; 0 turns live betting on
+   * LIVE_UNCOVERED_MAX_STAKE (100,000 ALL by default; 0 turns live betting on
    * them off), every market and accumulator leg counted at its bet's whole
    * stake, checked before the wait and again inside the slip's transaction.
    */
@@ -1175,7 +1175,7 @@ export class BetsService {
 export function uncoveredMaxStake(): number | null {
   if (process.env.EARLY_GOALS === "off") return null;
   const raw = Number(process.env.LIVE_UNCOVERED_MAX_STAKE);
-  return process.env.LIVE_UNCOVERED_MAX_STAKE !== undefined && process.env.LIVE_UNCOVERED_MAX_STAKE !== "" && Number.isFinite(raw) && raw >= 0 ? raw : 500;
+  return process.env.LIVE_UNCOVERED_MAX_STAKE !== undefined && process.env.LIVE_UNCOVERED_MAX_STAKE !== "" && Number.isFinite(raw) && raw >= 0 ? raw : 100_000;
 }
 
 /** LIVE_UNCOVERED_DELAY_MS: the least a live slip on such a match waits. */

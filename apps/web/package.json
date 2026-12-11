@@ -6,11 +6,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "cf:build": "opennextjs-cloudflare build",
+    "cf:build": "node scripts/deploy-guard.mjs && opennextjs-cloudflare build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "cf:deploy": "opennextjs-cloudflare deploy",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
+    "deploy": "node scripts/deploy-guard.mjs --secrets && opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf:deploy": "node scripts/deploy-guard.mjs --secrets && opennextjs-cloudflare deploy",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "deploy:check": "node scripts/deploy-guard.mjs",
+    "test": "node --test scripts/*.test.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.12.0",

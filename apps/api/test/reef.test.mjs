@@ -108,3 +108,46 @@ test("the cap is MAX_WIN times what the spin cost, whatever the lines", () => {
 function landed() {
   return land(seeded(2)).grid;
 }
+
+test("the payout rate and the top win the rules state are the game's own, worked out over every stop of the five reels", async () => {
+  const { PAYOUT_RATE } = await import("../dist/casino/reef.js");
+  const index = Object.fromEntries(SYMBOLS.map((symbol, i) => [symbol, i]));
+  const pays = SYMBOLS.map((symbol) => LINE_PAYS[symbol]);
+  const windows = REEL_STRIPS.map((strip) => strip.map((_, stop) => [0, 1, 2].map((row) => index[strip[(stop + row) % strip.length]])));
+  const lengths = REEL_STRIPS.map((strip) => strip.length);
+  const grid = new Array(5);
+  let total = 0;
+  let combos = 0;
+  let top = 0;
+  let fiveOrcas = 0;
+  for (let a = 0; a < lengths[0]; a++) {
+    grid[0] = windows[0][a];
+    for (let b = 0; b < lengths[1]; b++) {
+      grid[1] = windows[1][b];
+      for (let c = 0; c < lengths[2]; c++) {
+        grid[2] = windows[2][c];
+        for (let d = 0; d < lengths[3]; d++) {
+          grid[3] = windows[3][d];
+          for (let e = 0; e < lengths[4]; e++) {
+            grid[4] = windows[4][e];
+            let win = 0;
+            for (const shape of LINE_SHAPES) {
+              const first = grid[0][shape[0]];
+              let count = 1;
+              while (count < 5 && grid[count][shape[count]] === first) count++;
+              if (count >= 2) win += pays[first][count - 2];
+              if (count === 5 && first === 0) fiveOrcas++;
+            }
+            total += win;
+            combos++;
+            if (win > top) top = win;
+          }
+        }
+      }
+    }
+  }
+  const rate = (total / combos / LINES) * 100;
+  assert.equal(Math.round(rate * 10) / 10, PAYOUT_RATE, `exact payout rate ${rate.toFixed(3)}%`);
+  assert.equal(top / LINES, MAX_WIN, "the stated top win is the real one, and it can happen");
+  assert.ok(fiveOrcas > 0, "the top line (five orcas) can land");
+});

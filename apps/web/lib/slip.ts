@@ -15,6 +15,11 @@ export type SlipItem = {
   closed?: boolean;
   /** A live pick whose market is suspended or whose prices went stale for now. */
   paused?: boolean;
+  /**
+   * Paused because its match was held (a goal, a score not confirmed yet, a pause): it opens again only on a price
+   * sent after the hold, never at the one it had before (see applyToSlip).
+   */
+  awaitingPrice?: boolean;
   /** Why it's paused and when it's back, if known (SelectionQuote.pause). */
   pause?: { reason: string; until: string | null } | null;
   /** The feed no longer offers this line; this one, the same side of the line it offers now, can take its place. */

@@ -9,6 +9,14 @@
     "global_fetch_strictly_public"
   ],
   "upload_source_maps": true,
+  // Public settings the app reads at run time. They were set only in the Cloudflare dashboard, so a deploy from this
+  // file wiped them and took the site down (11 Dec 2026). Secrets stay out of here: `wrangler secret put`.
+  "vars": {
+    "NEXT_PUBLIC_API_URL": "https://bastalapi-production.up.railway.app",
+    "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsuc2h0YXRhdC5hbCQ",
+    "NEXT_PUBLIC_CLERK_SIGN_IN_URL": "/sign-in",
+    "NEXT_PUBLIC_CLERK_SIGN_UP_URL": "/sign-in"
+  },
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"

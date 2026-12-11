@@ -29,6 +29,12 @@ const clerk = clerkMiddleware(
       return NextResponse.redirect(new URL("/sign-in", request.url));
     }
 
+    // The home address has nothing of its own: answered here, without drawing a page (that took up to 1.7 s) and
+    // without a second hop through /sign-in for someone already signed in.
+    if (request.nextUrl.pathname === "/") {
+      const { userId } = await auth();
+      return NextResponse.redirect(new URL(userId ? "/dashboard" : "/sign-in", request.url));
+    }
     if (isPublicRoute(request)) return;
     if (isApiRoute(request)) {
       // The page sent its own fresh token: the API checks it (with a little leeway for clocks), so it isn't checked here

@@ -1,2 +1,13 @@
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Casino and home art, sounds and videos: not renamed when they change, so not cached forever. A day fresh, then
+# served from cache while a fresh copy is checked for in the background (a week).
+/casino/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/home/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/auth/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

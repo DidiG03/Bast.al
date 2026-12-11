@@ -6763,16 +6763,29 @@ button.is-blocked {
     0 10px 22px rgba(0, 0, 0, 0.5);
 }
 
+/* A big win: the gold frame glows. The bright frame and its glow are drawn once on a layer that fades in and out
+   (opacity only), so the reels' window isn't repainted on every frame while the win is shown. */
 .slot-cabinet:not(.is-book) .casino-window.is-big-win {
+  animation: none;
+  box-shadow: 0 0 0 1px #3a1a00, 0 0 0 3px #f0c040, 0 0 0 4px #fff1a8, 0 0 0 5px #a86c00, 0 0 12px 4px rgba(255, 190, 40, 0.3);
+}
+
+.slot-cabinet:not(.is-book) .casino-window.is-big-win::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px #3a1a00, 0 0 0 3px #ffe27a, 0 0 0 4px #fffbe0, 0 0 0 5px #d99a00, 0 0 36px 10px rgba(255, 190, 40, 0.6);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
   animation: slot-gold-glow 1.2s ease-in-out infinite alternate;
 }
 
 @keyframes slot-gold-glow {
-  from {
-    box-shadow: 0 0 0 1px #3a1a00, 0 0 0 3px #f0c040, 0 0 0 4px #fff1a8, 0 0 0 5px #a86c00, 0 0 12px 4px rgba(255, 190, 40, 0.3);
-  }
   to {
-    box-shadow: 0 0 0 1px #3a1a00, 0 0 0 3px #ffe27a, 0 0 0 4px #fffbe0, 0 0 0 5px #d99a00, 0 0 36px 10px rgba(255, 190, 40, 0.6);
+    opacity: 1;
   }
 }
 
@@ -6792,7 +6805,8 @@ button.is-blocked {
 
 @media (prefers-reduced-motion: reduce) {
   .slot-cabinet:not(.is-book) .slot-marquee::before,
-  .slot-cabinet:not(.is-book) .casino-window.is-big-win {
+  .slot-cabinet:not(.is-book) .casino-window.is-big-win,
+  .slot-cabinet:not(.is-book) .casino-window.is-big-win::after {
     animation: none;
   }
 }
@@ -8966,13 +8980,29 @@ button.is-blocked {
   font-size: 0.6rem;
 }
 
-.blackjack-spot:not(.has-bet) {
+/* The empty spot breathes: the bright ring is drawn once on a layer that fades in and out (opacity only), so the
+   browser doesn't repaint the shadow on every frame the whole time the Player is choosing a bet. */
+.blackjack-spot:not(.has-bet)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px #ffe28a, inset 0 0 0 8px rgba(233, 196, 106, 0.45), 0 0 26px rgba(233, 196, 106, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
   animation: blackjack-spot-glow 2.4s ease-in-out infinite;
 }
 
 @keyframes blackjack-spot-glow {
   50% {
-    box-shadow: inset 0 0 0 2px #ffe28a, inset 0 0 0 7px rgba(0, 0, 0, 0.12), inset 0 0 0 8px rgba(233, 196, 106, 0.7), 0 0 26px rgba(233, 196, 106, 0.35);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blackjack-spot:not(.has-bet)::after {
+    animation: none;
   }
 }
 
@@ -21849,10 +21879,10 @@ button.candy-chip:disabled {
   padding: 0.4rem;
   border: var(--candy-rim-w) solid transparent;
   border-radius: 22px;
-  /* See-through glass, so the candy land shows behind the candies, softened a little. */
-  background: linear-gradient(180deg, rgba(225, 245, 255, 0.28), rgba(255, 225, 245, 0.32)) padding-box;
-  -webkit-backdrop-filter: blur(3px) saturate(1.1);
-  backdrop-filter: blur(3px) saturate(1.1);
+  /* See-through glass, so the candy land shows behind the candies, softened a little. No backdrop blur: Safari
+     redraws it on every frame while the candies tumble over it, which made the game stutter; a little more tint
+     does the softening instead. */
+  background: linear-gradient(180deg, rgba(225, 245, 255, 0.36), rgba(255, 225, 245, 0.4)) padding-box;
   box-shadow: 0 12px 28px rgba(60, 10, 100, 0.3), inset 0 0 22px rgba(255, 255, 255, 0.35);
 }
 
@@ -22160,11 +22190,10 @@ button.candy-chip:disabled {
   /* A see-through dark disc in a soft white ring. */
   border: 4px solid rgba(255, 255, 255, 0.55);
   border-radius: 50%;
-  background: rgba(30, 8, 45, 0.42);
+  /* A little darker in place of a backdrop blur (redrawn every frame in Safari while the board moves). */
+  background: rgba(30, 8, 45, 0.5);
   color: #fff;
   box-shadow: 0 6px 16px rgba(40, 8, 70, 0.35);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
   touch-action: manipulation;
 }
 

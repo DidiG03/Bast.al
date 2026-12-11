@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import { liveToken, type NotificationItem } from "../lib/api";
@@ -27,6 +28,12 @@ export type RealtimeEvent =
 type Listener = (event: RealtimeEvent) => void;
 
 const RealtimeContext = createContext<Set<Listener> | null>(null);
+/**
+ * Whether the live stream is open: true once it said "ready", false after it failed, went silent or the device went
+ * offline, until it's back. Null before the first connection (and outside the provider). The API's timed close and the
+ * immediate reconnect after it don't count as down.
+ */
+const ConnectionContext = createContext<boolean | null>(null);
 
 const MAX_BACKOFF_MS = 30_000;
 /**
@@ -51,6 +58,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const sessionRef = useRef(session);
   sessionRef.current = session;
   const listenersRef = useRef(new Set<Listener>());
+  const [connected, setConnected] = useState<boolean | null>(null);
 
   useEffect(() => {
     const listeners = listenersRef.current;
@@ -114,6 +122,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
             const { type, data } = parseFrame(frame);
             if (type === "ready") {
               failures = 0;
+              setConnected(true);
               if (connectedBefore) emit({ type: "resync" });
               connectedBefore = true;
             } else if (type && type !== "ping" && data) {
@@ -134,6 +143,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (!stalled) failures += 1;
+        // Failed or went silent: down until a stream says "ready" again (a clean timed close isn't this).
+        if (!stopped) setConnected(false);
       }
       window.clearInterval(watchdog);
       if (stopped || controller !== mine) return;
@@ -177,7 +188,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           .finally(reconnectNow);
       }
     };
+    const onOffline = () => setConnected(false);
     window.addEventListener("online", reconnectNow);
+    window.addEventListener("offline", onOffline);
     document.addEventListener("visibilitychange", onVisible);
     connect();
 
@@ -187,6 +200,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(hiddenTimer);
       controller?.abort();
       window.removeEventListener("online", reconnectNow);
+      window.removeEventListener("offline", onOffline);
       document.removeEventListener("visibilitychange", onVisible);
     };
     // getToken is stable for the Clerk session; one stream per mount.
@@ -195,9 +209,14 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
   return (
     <RealtimeContext.Provider value={listenersRef.current}>
-      {children}
+      <ConnectionContext.Provider value={connected}>{children}</ConnectionContext.Provider>
     </RealtimeContext.Provider>
   );
+}
+
+/** Whether the live stream is open (see ConnectionContext): null before the first connection or outside the provider. */
+export function useLiveConnection(): boolean | null {
+  return useContext(ConnectionContext);
 }
 
 /** Calls `handler` for every live event. Safe outside the provider (it just never fires). */

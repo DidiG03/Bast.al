@@ -8,6 +8,11 @@ import { useTheme } from "./theme-provider";
 
 /** How often an open tracker asks again, so switching it off (or the match ending) takes effect without a reload. */
 const RECHECK_MS = 2 * 60_000;
+/**
+ * A first answer of "unavailable" (no SportScore match found yet), or a failed request, is asked once more this much later
+ * before the page says so: the server's background sync or lookup often finds the match within seconds.
+ */
+const FIRST_RETRY_MS = 8_000;
 /** A frame that hasn't loaded by then is retried once on its own, then offered to retry by hand. */
 const LOAD_TIMEOUT_MS = 15_000;
 
@@ -47,21 +52,45 @@ export function LiveTracker({ eventId, name }: { eventId: string; name: string }
   useEffect(() => {
     if (!near) return;
     let stop = false;
+    let retry: number | undefined;
+    const ask = async (): Promise<TrackerView | null> => {
+      const token = await getToken();
+      if (!token) return null;
+      return apiFetch<TrackerView>(`/tracker/events/${encodeURIComponent(eventId)}?lang=${lang === "sq" ? "sq" : "en"}&theme=${theme === "dark" ? "dark" : "light"}`, token);
+    };
+    const show = (next: TrackerView) => setView((prev) => (prev?.show && next.show && prev.src === next.src ? prev : next));
     const load = async () => {
       try {
-        const token = await getToken();
-        if (!token) return;
-        const next = await apiFetch<TrackerView>(`/tracker/events/${encodeURIComponent(eventId)}?lang=${lang === "sq" ? "sq" : "en"}&theme=${theme === "dark" ? "dark" : "light"}`, token);
-        if (!stop) setView((prev) => (prev?.show && next.show && prev.src === next.src ? prev : next));
+        const next = await ask();
+        if (next && !stop) show(next);
       } catch {
-        // A failed recheck keeps a tracker already showing; a first one that fails shows nothing. It never affects the rest of the page.
-        if (!stop) setView((prev) => (prev?.show ? prev : { show: false }));
+        // A failed recheck keeps a tracker already showing, or the line already there. It never affects the rest of the page.
+        if (!stop) setView((prev) => prev ?? { show: false });
       }
     };
-    void load();
+    // The first look: an "unavailable" answer or a failed request is asked once more before anything is said.
+    const first = async () => {
+      let next: TrackerView | null = null;
+      try {
+        next = await ask();
+      } catch {
+        next = null;
+      }
+      if (stop) return;
+      if (next && (next.show || next.reason !== "unavailable")) return show(next);
+      retry = window.setTimeout(() => {
+        if (stop) return;
+        void ask()
+          .then((again) => !stop && again && show(again))
+          // Two failed requests: the line, then the 2-minute recheck carries on.
+          .catch(() => !stop && setView((prev) => prev ?? { show: false, reason: "unavailable" }));
+      }, FIRST_RETRY_MS);
+    };
+    void first();
     const timer = window.setInterval(load, RECHECK_MS);
     return () => {
       stop = true;
+      window.clearTimeout(retry);
       window.clearInterval(timer);
     };
   }, [near, eventId, lang, theme, getToken]);

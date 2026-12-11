@@ -14,6 +14,7 @@ import { EVENT_PAUSES, GOAL_COOLDOWN_MS, type CooldownReason, type MarketPause, 
 import { marketStale } from "./pricing";
 import { mockFetchJson } from "./mock-feed";
 import { LIVE_HOT_MS, PollingStats, hotMatches, minuteRoom } from "./live-polling";
+import { liveConfirmConfig } from "../bets/live-delay";
 
 /** A goal or a red card just seen on a live match (onMatchMoment): the score then, the minute, and the side it was for, when known. */
 export type MatchMoment = { kind: "goal" | "red"; home: number | null; away: number | null; minute: number | null; side: "home" | "away" | null };
@@ -1334,7 +1335,11 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
     if (!Number.isFinite(LIVE_SLOW_MATCH_MS)) return;
     const linked = await this.prisma.trackerMapping.findUnique({ where: { eventId }, select: { externalId: true } });
     const measured = linked?.externalId ? lag.lagMinMs : lag.lagMs;
-    if (measured > LIVE_SLOW_MATCH_MS) await this.stopSlowMatch(eventId, name, measured);
+    // Without a link, a live slip is refused once this lag plus the margin is over the longest wait (BetsService.waitFor):
+    // the match closes on the board at that same line, so the list never shows open a match whose bets are refused.
+    const { marginMs, maxMs } = liveConfirmConfig();
+    const limit = linked?.externalId ? LIVE_SLOW_MATCH_MS : Math.min(LIVE_SLOW_MATCH_MS, maxMs - marginMs);
+    if (measured > limit) await this.stopSlowMatch(eventId, name, measured);
   }
 
   /** A goal the feed's timeline didn't have yet when it reached the site: timed again a little later, twice at most. */
@@ -1827,8 +1832,8 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
         ...(early && scored && early.home === odds.homeScore && early.away === odds.awayScore ? { liveEarlyScore: null, liveEarlyAt: null } : {}),
         liveCooldownUntil: pause.until,
         liveCooldownReason: pause.reason,
-        // Prices just arrived. "Until this match's prices come back" is over.
-        ...(before.liveSlowFeed ? { liveSlowFeed: false } : {}),
+        // liveSlowFeed is not cleared here: it closes the match for the rest of the game (stopSlowMatch, sourceScore), and
+        // clearing it on the next price reading reopened the match seconds after "closed for the rest of this match" showed.
         ...(seconds > 0 ? { liveMarketSec: { increment: seconds * markets.total }, liveShownSec: { increment: seconds * markets.shown }, liveOpenSec: { increment: seconds * markets.open } } : {}),
       },
     });

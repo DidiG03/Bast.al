@@ -73,3 +73,14 @@ test("which database errors pass", () => {
   assert.equal(isDatabaseUnavailable(new Prisma.PrismaClientKnownRequestError("Unique constraint failed", { code: "P2002", clientVersion: "5.20.0" })), false);
   assert.equal(isDatabaseUnavailable(new Error("No space left on device")), false, "only Prisma's errors are read this way");
 });
+
+test("an odds-changed refusal keeps its new prices (well-formed rows only), so the slip can show them", () => {
+  const { oddsChanged } = require("../dist/bets/bets.service.js");
+  const sent = answer(oddsChanged("The odds changed: Naft Maysan is now 1.57. Check your slip and place it again.", [{ selectionId: "sel_1", odds: 1.57 }]));
+  assert.equal(sent.status, 409);
+  assert.deepEqual(sent.body.prices, [{ selectionId: "sel_1", odds: 1.57 }]);
+  const { ConflictException } = require("@nestjs/common");
+  const junk = answer(new ConflictException({ message: "x", prices: [{ selectionId: "<script>", odds: 2 }, { selectionId: "ok", odds: "2" }, { selectionId: "ok2", odds: 0.5 }] }));
+  assert.equal(junk.body.prices, undefined, "nothing malformed gets through");
+  assert.equal(answer(new BadRequestException("plain")).body.prices, undefined);
+});

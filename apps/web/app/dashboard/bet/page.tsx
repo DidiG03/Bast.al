@@ -17,7 +17,7 @@ import { MarketPriceHistory } from "../../../components/price-history";
 import { useLiveConnection, useRealtime } from "../../../components/realtime-provider";
 import { SportIcon } from "../../../components/sport-icon";
 import { TeamCrest } from "../../../components/team-crest";
-import { ApiError, apiFetch, type Bet, type BetAgain, type BuilderQuote, type LiveWait, type MarketPause, type MyBets, type OddsEvent, type OddsSelection, type OddsSettings, type PlaceBetsResponse, type SelectionQuote, type SlipInfo, type Sport } from "../../../lib/api";
+import { ApiError, apiFetch, TOKEN_ASK_MS, within, type Bet, type BetAgain, type BuilderQuote, type LiveWait, type MarketPause, type MovedPrice, type MyBets, type OddsEvent, type OddsSelection, type OddsSettings, type PlaceBetsResponse, type SelectionQuote, type SlipInfo, type Sport } from "../../../lib/api";
 import { formatMoney } from "../../../lib/format";
 import { byImportance, leagueTier } from "../../../lib/importance";
 import { MAX_SLIP, forgetPicks, readSlip, saveSlip, slipStorageKey, type SlipItem } from "../../../lib/slip";
@@ -47,7 +47,25 @@ const DETAIL_FRESH_MS = 10_000;
 
 type PriceMove = { up: boolean; until: number };
 /** How long a live slip's checks with the feed usually take after its wait (the API allows more, rarely needed). */
+/**
+ * The live list and the days ahead as one list, each match once. Around kick-off a match is in both (the list of
+ * the days ahead was fetched before it started): it shows once, as live.
+ */
+function joinLists(live: OddsEvent[] | null, upcoming: OddsEvent[] | null): OddsEvent[] {
+  const liveIds = new Set((live ?? []).map((event) => event.id));
+  return [...(live ?? []), ...(upcoming ?? []).filter((event) => !liveIds.has(event.id))];
+}
+
 const CHECK_TYPICAL_MS = 1_000;
+/**
+ * The longest the slip waits for an answer beyond the wait the API gives the bet. After that it stops spinning and
+ * says the bet may still go through, with Open bets and a retry that can't place it twice (same Idempotency-Key).
+ */
+const CONFIRM_GRACE_MS = 10_000;
+/** With live matches on the page, this long without a live push and the page fetches them itself. */
+const LIVE_QUIET_MS = 30_000;
+/** The slip's own cap when it doesn't know the bet's wait yet (a pre-match bet answers in well under a second). */
+const CONFIRM_DEFAULT_MS = 15_000;
 /** One tap fills that stake (ALL) on every line of the ticket. */
 const QUICK_STAKES = [10, 50, 100, 500, 1000];
 /** Matches the API's cap on an accumulator's combined odds. */
@@ -194,14 +212,20 @@ function BetPage() {
   // The countries ticked on the country filter (as the feed names them); none means every country.
   const [countries, setCountries] = useState<Set<string>>(() => new Set());
   const [search, setSearch] = useState("");
-  // A page the browser brings back from its back/forward cache (Safari does this) kept the last visit's search: a new
-  // visit starts with every match listed.
+  // Back or Forward to the list starts with every match listed: a page the browser brings back from its back/forward
+  // cache (Safari does this) and an ordinary history step inside the site (a match opened from a search, then Back)
+  // both kept the last search ("Flamurtari" still filtering the list).
   useEffect(() => {
     const onShow = (event: PageTransitionEvent) => {
       if (event.persisted) setSearch("");
     };
+    const onHistory = () => setSearch("");
     window.addEventListener("pageshow", onShow);
-    return () => window.removeEventListener("pageshow", onShow);
+    window.addEventListener("popstate", onHistory);
+    return () => {
+      window.removeEventListener("pageshow", onShow);
+      window.removeEventListener("popstate", onHistory);
+    };
   }, []);
   /** "" = every day, "live" = playing now, otherwise a day's label (Today, Tomorrow, …). */
   const [day, setDay] = useState(() => (params.get("day") === "live" ? "live" : ""));
@@ -232,6 +256,22 @@ function BetPage() {
   const lists = useRef<{ live: OddsEvent[] | null; upcoming: OddsEvent[] | null }>({ live: null, upcoming: null });
   const sportRef = useRef(sport);
   sportRef.current = sport;
+  /**
+   * Prices an "odds changed" refusal just gave, fresher for a moment than the board's (the refusal read the feed
+   * itself): shown on the slip and the odds buttons at once, and kept over a board fetch that still has the old price
+   * until a live push for that pick arrives or MOVED_PRICE_MS passes.
+   */
+  const movedPrices = useRef(new Map<string, { eventId: string; odds: number; until: number }>());
+  /** The match with the refusal's prices on it (the same object when none apply). */
+  const withMoved = useCallback((event: OddsEvent): OddsEvent => {
+    const now = Date.now();
+    const mine = Array.from(movedPrices.current).filter(([, moved]) => moved.eventId === event.id && moved.until > now);
+    if (mine.length === 0) return event;
+    const suspended = new Map(event.markets.flatMap((market) => market.selections.map((selection) => [selection.id, Boolean(selection.suspended)] as const)));
+    const prices = mine.filter(([id]) => suspended.has(id)).map(([id, moved]) => [id, moved.odds, suspended.get(id)!] as [string, number, boolean]);
+    return prices.length > 0 ? applyDelta(event, { id: event.id, prices }) : event;
+  }, []);
+
   const loadEvents = useCallback(
     async (only?: "live") => {
       const token = await getToken();
@@ -252,15 +292,15 @@ function BetPage() {
       const previous = new Map((lists.current.live ?? []).map((event) => [event.id, event]));
       const live = fetchedLive.map((event) => {
         const old = previous.get(event.id);
-        if (event.marketPause || !old?.marketPause || Date.parse(old.marketPause.until) <= Date.now()) return event;
-        return { ...event, marketPause: old.marketPause };
+        if (event.marketPause || !old?.marketPause || Date.parse(old.marketPause.until) <= Date.now()) return withMoved(event);
+        return withMoved({ ...event, marketPause: old.marketPause });
       });
       // Nothing changed (the API said so), or the Player switched sport meanwhile: the page keeps what it has.
       if ((live === lists.current.live && upcoming === lists.current.upcoming) || sportRef.current !== sport) return;
       lists.current = { live, upcoming };
-      setEvents([...live, ...upcoming]);
+      setEvents(joinLists(live, upcoming));
     },
-    [getToken, sport],
+    [getToken, sport, withMoved],
   );
 
   // Another sport: its own list, from scratch. Skip the first paint so ?day=live from Overview survives.
@@ -284,14 +324,14 @@ function BetPage() {
       const load = (async () => {
         const token = await getToken();
         if (!token) return;
-        const full = await apiFetch<OddsEvent>(`/odds/events/${id}`, token, { revalidate: true });
+        const full = withMoved(await apiFetch<OddsEvent>(`/odds/events/${id}`, token, { revalidate: true }));
         detailAt.current.set(id, Date.now());
         setDetails((current) => (current[id] === full ? current : { ...current, [id]: full }));
       })().finally(() => detailLoads.current.delete(id));
       detailLoads.current.set(id, load);
       return load;
     },
-    [getToken],
+    [getToken, withMoved],
   );
 
   // The slip's picks are priced on their own, so a pick on a market that isn't loaded still moves and closes.
@@ -315,7 +355,7 @@ function BetPage() {
     const goneIds = new Set(gone.map((item) => item.selectionId));
     setSlip((items) =>
       items.filter((item) => !goneIds.has(item.selectionId)).map((item) => {
-        const quote = byId.get(item.selectionId);
+        let quote = byId.get(item.selectionId);
         if (!quote || !quote.open) return { ...item, closed: true, paused: false, pause: null, replacement: null };
         const paused = !quote.bettable;
         // A race pick has no price to follow; it closes a minute before the start.
@@ -324,6 +364,9 @@ function BetPage() {
         const state = { pause: paused ? quote.pause ?? null : null, replacement: paused ? quote.replacement ?? null : null };
         // Open on the server's fresh price: no longer waiting for one (a match the page still shows as held is held below).
         const waiting = paused ? item.awaitingPrice : undefined;
+        // A refusal's newer price stands over the board's for a moment (see movedPrices).
+        const fresh = movedPrices.current.get(item.selectionId);
+        if (fresh && fresh.until > Date.now()) quote = { ...quote, price: fresh.odds };
         if (quote.price === item.odds) return { ...item, closed: false, paused, awaitingPrice: waiting, live: quote.live, ...state };
         // Back on: the new price shows against the one it was added at, and the slip asks before placing at it.
         const previous = item.previousOdds ?? item.odds;
@@ -334,6 +377,8 @@ function BetPage() {
   }, [getToken, toast, t]);
 
   /** Everything on the page again: the list (or only its live matches), every opened match, and the slip's prices. */
+  /** When the last live push arrived (or the page last fetched for want of one). */
+  const lastLivePush = useRef(Date.now());
   const refreshAll = useCallback(
     async (only?: "live") => {
       await Promise.all([loadEvents(only), ...Array.from(expandedRef.current, (id) => loadDetail(id).catch(() => undefined)), refreshSlip().catch(() => undefined)]);
@@ -571,6 +616,18 @@ function BetPage() {
   // 45 seconds in case a push was missed. Not while the page is out of sight.
   usePolling(() => void refreshAll().catch(() => undefined), 120_000, tab === "matches" && listed);
   usePolling(() => void refreshAll("live").catch(() => undefined), 45_000, tab === "matches" && listed && hasLive);
+  // No live push for LIVE_QUIET_MS (the stream dropped, or is reconnecting): the live matches, the open ones and the
+  // slip are fetched again, so a clock, a score or a pause never sits stale for minutes (CS Dinamo v Cetatea stayed on
+  // 25' for about 4 minutes).
+  usePolling(
+    () => {
+      if (Date.now() - lastLivePush.current < LIVE_QUIET_MS) return;
+      lastLivePush.current = Date.now();
+      void refreshAll("live").catch(() => undefined);
+    },
+    5_000,
+    tab === "matches" && hasLive,
+  );
   // Races have no prices to follow, but a race pick on the slip closes a minute before the start.
   usePolling(() => void refreshSlip().catch(() => undefined), 45_000, tab === "matches" && sport === "greyhounds" && slip.some((item) => item.sp));
   // A paused live pick is checked again every few seconds, so it comes back on its own when its market reopens
@@ -646,12 +703,15 @@ function BetPage() {
   useRealtime((event) => {
     // A Player's team's live prices, pushed as they're saved: applied as they come, nothing fetched.
     if (event.type === "odds.live") {
+      lastLivePush.current = Date.now();
       if (sportRef.current !== "football" || !lists.current.live) return;
       const deltas = byMatch(event.events);
+      // A push is the newest price there is: it replaces a refusal's (movedPrices).
+      for (const delta of event.events) for (const [id] of delta.prices ?? []) movedPrices.current.delete(id);
       const { list: live, missing } = applyToList(lists.current.live, deltas);
       if (live !== lists.current.live) {
         lists.current = { ...lists.current, live };
-        setEvents([...live, ...(lists.current.upcoming ?? [])]);
+        setEvents(joinLists(live, lists.current.upcoming));
       }
       if (missing) refetchLive();
       const opened = Array.from(expandedRef.current).filter((id) => deltas.has(id) && detailsRef.current[id]);
@@ -687,6 +747,42 @@ function BetPage() {
     // Pushes sent while the stream was down are lost: the live matches are fetched again.
     if (event.type === "resync") refetchLive();
   });
+
+  /**
+   * The new prices an "odds changed" refusal gave: on the slip at once (against the old one struck through, to be
+   * accepted with "Accept the new price") and on the odds buttons, and kept over a board fetch that still has the
+   * old price (movedPrices), so the slip never goes on offering a price every try is refused at.
+   */
+  const applyMovedPrices = useCallback(
+    (prices: MovedPrice[]) => {
+      const until = Date.now() + MOVED_PRICE_MS;
+      const byId = new Map(prices.map((price) => [price.selectionId, price.odds]));
+      for (const item of slipRef.current) {
+        const odds = byId.get(item.selectionId);
+        if (odds !== undefined) movedPrices.current.set(item.selectionId, { eventId: item.eventId, odds, until });
+      }
+      setSlip((items) =>
+        items.map((item) => {
+          const odds = byId.get(item.selectionId);
+          if (odds === undefined || odds === item.odds) return item;
+          const previous = item.previousOdds ?? item.odds;
+          return { ...item, odds, previousOdds: previous === odds ? undefined : previous };
+        }),
+      );
+      const patch = (list: OddsEvent[] | null) => (list ? list.map(withMoved) : list);
+      lists.current = { live: patch(lists.current.live), upcoming: patch(lists.current.upcoming) };
+      if (lists.current.live || lists.current.upcoming) setEvents(joinLists(lists.current.live, lists.current.upcoming));
+      setDetails((current) => {
+        let next = current;
+        for (const [id, detail] of Object.entries(current)) {
+          const updated = withMoved(detail);
+          if (updated !== detail) next = { ...next, [id]: updated };
+        }
+        return next;
+      });
+    },
+    [withMoved],
+  );
 
   /** A new search, league or day starts again from the top of the list. */
   function filter(change: () => void) {
@@ -918,6 +1014,7 @@ function BetPage() {
         void loadInfo().catch(() => undefined);
       }}
       onOddsChanged={() => void refreshAll().catch(() => undefined)}
+      onPricesMoved={applyMovedPrices}
       onClose={closeSheet}
     />
   );
@@ -1848,6 +1945,8 @@ function finishedNow(event: OddsEvent): boolean {
 /** Why a live match isn't taking bets, in words a Player understands. */
 /** How often a paused live pick on the slip is checked again, if a live push didn't already reopen it. */
 const SLIP_PAUSED_RECHECK_MS = 15_000;
+/** How long a refusal's newer price stands over a board fetch that still has the old one (a live push replaces it sooner). */
+const MOVED_PRICE_MS = 20_000;
 
 const PAUSE_TEXT: Record<string, string> = {
   late: msg("Live betting has closed for the last minutes of this match."),
@@ -2117,6 +2216,7 @@ function BetSlip({
   onChange,
   onPlaced,
   onOddsChanged,
+  onPricesMoved,
   onClose,
 }: {
   items: SlipItem[];
@@ -2130,6 +2230,8 @@ function BetSlip({
   onChange: (update: (items: SlipItem[]) => SlipItem[]) => void;
   onPlaced: () => void;
   onOddsChanged: () => void;
+  /** An "odds changed" refusal's new prices, shown at once on the slip and the board. */
+  onPricesMoved: (prices: MovedPrice[]) => void;
   onClose: () => void;
 }) {
   const { getToken } = useAuth();
@@ -2146,6 +2248,8 @@ function BetSlip({
   const [pausedRefusal, setPausedRefusal] = useState<"goal" | "pause" | null>(null);
   /** Any other refusal, in the API's words: shown in the slip as well as a toast, so a stake that showed as pending never just vanishes. */
   const [refusal, setRefusal] = useState<string | null>(null);
+  /** The answer took too long: the bet may still have gone in, so the slip says so and offers a safe retry. */
+  const [confirmTimedOut, setConfirmTimedOut] = useState(false);
   const slipPicks = items.map((item) => item.selectionId).join(",");
   // A different slip is a new try: the old refusal no longer applies.
   useEffect(() => {
@@ -2355,8 +2459,11 @@ function BetSlip({
     // Before the first wait, so a second tap meanwhile finds the slip already going and does nothing.
     placingRef.current = true;
     setPlacing(true);
-    const token = await getToken();
+    setConfirmTimedOut(false);
+    // A renewal that hangs at Clerk doesn't hold the bet: past TOKEN_ASK_MS the slip says so instead of spinning.
+    const token = await within(getToken(), TOKEN_ASK_MS, null);
     if (!token) {
+      toast.error(t("Couldn't check your sign-in just now. Your bet was not placed: try again."));
       placingRef.current = false;
       setPlacing(false);
       return;
@@ -2384,8 +2491,12 @@ function BetSlip({
       // The prices sent are the ones on the slip, new ones included: the Player's setting says what to do if they move again.
       priceChanges,
     });
+    // The answer is waited for the bet's own wait and CONFIRM_GRACE_MS more, then the slip stops spinning.
+    const abort = new AbortController();
+    const waitMs = hasLive ? (planned?.live ? planned.waitMs : (info?.liveWait?.usual ?? 8) * 1000) + CONFIRM_GRACE_MS : CONFIRM_DEFAULT_MS;
+    const cap = window.setTimeout(() => abort.abort(), waitMs);
     try {
-      const result = await apiFetch<PlaceBetsResponse>("/bets", token, { method: "POST", body, idempotencyKey: idempotency.keyFor("/bets", body) });
+      const result = await apiFetch<PlaceBetsResponse>("/bets", token, { method: "POST", body, idempotencyKey: idempotency.keyFor("/bets", body), signal: abort.signal });
       idempotency.done();
       setReceipt(result);
       // The top bar's balance, now: the live stream that normally brings it may be reconnecting.
@@ -2413,11 +2524,19 @@ function BetSlip({
       onPlaced();
     } catch (err) {
       showPending(null);
+      if (abort.signal.aborted) {
+        // No answer in time. The API may still place it, so nothing is said to be refused: Open bets shows it if it went
+        // in, and the retry sends the same request (same key), which the API answers once.
+        setConfirmTimedOut(true);
+        onPlaced();
+        return;
+      }
       const message = err instanceof Error ? err.message : t("Couldn't place your bets");
       const original = err instanceof ApiError ? err.original : message;
       // A big move keeps the slip and asks for the new price. A goal, a pause, or a closed match still stops it.
       if (/odds changed/i.test(original)) {
         toast.info(message);
+        if (err instanceof ApiError && err.prices) onPricesMoved(err.prices);
         setTakeNewPrice(true);
         onOddsChanged();
         if (builder) setRequote((n) => n + 1);
@@ -2435,6 +2554,7 @@ function BetSlip({
         }
       }
     } finally {
+      window.clearTimeout(cap);
       placingRef.current = false;
       setPlacing(false);
     }
@@ -2735,6 +2855,16 @@ function BetSlip({
                     />
                   ) : null}
                 </strong>
+                {confirmTimedOut ? (
+                  <div className="bet-slip-flag" role="alert">
+                    <p>{t("No answer yet about this bet. It may still go through: check Open bets before you try again.")}</p>
+                    <p>
+                      <button type="button" className="text-button" onClick={() => router.push("/dashboard/bet?tab=open")}>{t("Open bets")}</button>
+                      {" · "}
+                      <button type="submit" className="text-button">{t("Try again")}</button>
+                    </p>
+                  </div>
+                ) : null}
                 {refusal && !pausedRefusal ? (
                   <p className="bet-slip-flag" role="alert">
                     {t("Not placed, your stake was not taken: {why}", { why: refusal })}

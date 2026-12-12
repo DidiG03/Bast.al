@@ -731,7 +731,9 @@ async function loadHomeEvents(sport: Sport, token: string, count: number): Promi
       serverApiFetch<OddsEvent[]>(`/odds/events?filter=live&view=list&sport=${sport}`, token).catch(() => [] as OddsEvent[]),
       serverApiFetch<OddsEvent[]>(`/odds/events?filter=upcoming&view=list&sport=${sport}`, token).catch(() => [] as OddsEvent[]),
     ]);
-    const open = [...live, ...upcoming].filter((event) => event.marketCount > 0 || (event.markets?.length ?? 0) > 0);
+    const liveIds = new Set(live.map((event) => event.id));
+    // Around kick-off a match can be in both lists: it shows once, as live.
+    const open = [...live, ...upcoming.filter((event) => !liveIds.has(event.id))].filter((event) => event.marketCount > 0 || (event.markets?.length ?? 0) > 0);
     const liveOnes = open.filter((event) => event.status === "LIVE");
     const soon = byImportance(open.filter((event) => event.status !== "LIVE"));
     return [...liveOnes.slice(0, 2), ...soon, ...liveOnes.slice(2)].slice(0, count);

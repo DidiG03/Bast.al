@@ -13,6 +13,8 @@ export const betting: Record<string, string> = {
   "Betting sections": "Seksionet e basteve",
   "Matches": "Ndeshjet",
   "Open bets": "Baste të hapura",
+  "No answer yet about this bet. It may still go through: check Open bets before you try again.": "Ende pa përgjigje për këtë bast. Mund të vendoset gjithsesi: shiko Bastet e hapura para se të provosh përsëri.",
+  "Couldn't check your sign-in just now. Your bet was not placed: try again.": "Nuk u verifikua dot hyrja jote tani. Basti nuk u vendos: provo sërish.",
   "Settled": "Të mbyllura",
   "Search teams or leagues": "Kërko skuadra ose kampionate",
   "Search matches": "Kërko ndeshje",

@@ -458,6 +458,8 @@ export const server: Record<string, string> = {
   "That's more than {percent}% above the feed price ({odds}). The most you can set is {max}.": "Kjo është më shumë se {percent}% mbi koeficientin e burimit ({odds}). Maksimumi që mund të vendosësh është {max}.",
   "The base margin must be between 0% and {max}%": "Marzhi bazë duhet të jetë nga 0% deri në {max}%",
   "The most this Player can stake on one bet is {amount}": "Shuma maksimale që ky Lojtar mund të vërë në një bast është {amount}",
+  "The odds changed: {changes}. A live bet has to be at the exact price on your slip. Check your slip and place it again.": "Koeficientët ndryshuan: {changes}. Një bast live vendoset vetëm me koeficientin e saktë që ke në biletë. Kontrollo biletën dhe vendose sërish.",
+  "The odds changed: {changes}. A live bet has to be at the exact price on your slip. It was not placed, and your stake was not taken.": "Koeficientët ndryshuan: {changes}. Një bast live vendoset vetëm me koeficientin e saktë që ke në biletë. Basti nuk u vendos dhe shuma jote nuk u mor.",
   "The odds changed: {changes}. Check your slip and place it again.": "Koeficientët ndryshuan: {changes}. Kontrollo biletën dhe vendose sërish.",
   "{pick} is now {odds}": "{pick} tani është {odds}",
   "{pick} ({event})": "{pick} ({event})",

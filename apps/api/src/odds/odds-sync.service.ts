@@ -1356,7 +1356,7 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
    */
   private async goalArrived(eventId: string, score: { home: number; away: number }, source: string, seenAt: Date, gapMs: number | null = null) {
     const counts = !this.uncountedLag.has(`${eventId}:${score.home}-${score.away}`);
-    await this.noteEarlyLead(eventId, score, source, seenAt).catch(() => undefined);
+    const earlyMs = await this.noteEarlyLead(eventId, score, source, seenAt).catch(() => null);
     let timeline: LateTimeline | null = null;
     try {
       if (this.mode === "api-football" && this.client && this.centreQuotaOk(Date.now())) {
@@ -1374,7 +1374,7 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
             const byFixture = goal && timeline ? goalLag(goal, timeline, seenAt) : null;
             const fixtureNote = byFixture && Math.abs(byFixture.lagMs - lag.lagMs) >= 5_000 ? `; ${Math.round(byFixture.lagMs / 1000)} s by the fixture's kick-off times, which the feed's clock corrects` : "";
             this.logger.log(`Feed lag on ${event.name} (${event.provider}, ${event.league}): ${score.home}–${score.away} (${goal!.minute}${goal!.extra ? `+${goal!.extra}` : ""}') reached the site about ${Math.round(lag.lagMs / 1000)} s after it went in, at least ${Math.max(0, Math.round(lag.lagMinMs / 1000))} s (${source} feed${fixtureNote})`);
-            await this.stopIfSlow(eventId, event.name, lag);
+            await this.stopIfSlow(eventId, event.name, lag, earlyMs);
           } else {
             this.logger.log(`Feed lag on ${event.name}: ${score.home}–${score.away} not timed yet (${timeline ? "the feed's timeline doesn't have it" : "no timeline from the feed"}); asked again in ${LAG_RETRY_MS / 1000} s`);
             this.retryLag(eventId, score, seenAt);
@@ -1394,15 +1394,23 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
    * middle of the goal's minute) counts: a feed 40–75 s behind on Wolves v
    * Derby measured only ~15 s by its least delay and stayed open.
    */
-  private async stopIfSlow(eventId: string, name: string, lag: { lagMs: number; lagMinMs: number }) {
+  private async stopIfSlow(eventId: string, name: string, lag: { lagMs: number; lagMinMs: number }, earlyMs: number | null = null) {
     if (!Number.isFinite(LIVE_SLOW_MATCH_MS)) return;
     const linked = await this.prisma.trackerMapping.findUnique({ where: { eventId }, select: { externalId: true } });
-    const measured = linked?.externalId ? lag.lagMinMs : lag.lagMs;
+    // What counts is how long the match stayed open after the goal: when an early-goal source (SportScore) had it
+    // first, the match was paused then, not when the odds feed caught up. The odds feed runs ~50 s behind the
+    // bookmaker on most matches, so timing it alone closed a dozen matches a night that had been paused in time.
+    // Only a lead the early pause still covered counts: one longer than its hold (EARLY_GOAL_HOLD_MS) reopened first.
+    if (earlyMs !== null && earlyMs > EARLY_GOAL_HOLD_MS) earlyMs = null;
+    const measured = Math.max(0, (linked?.externalId ? lag.lagMinMs : lag.lagMs) - (earlyMs ?? 0));
     // Without a link, a live slip is refused once this lag plus the margin is over the longest wait (BetsService.waitFor):
     // the match closes on the board at that same line, so the list never shows open a match whose bets are refused.
     const { marginMs, maxMs } = liveConfirmConfig();
     const limit = linked?.externalId ? LIVE_SLOW_MATCH_MS : Math.min(LIVE_SLOW_MATCH_MS, maxMs - marginMs);
     if (measured > limit) await this.stopSlowMatch(eventId, name, measured);
+    else if (earlyMs !== null && (linked?.externalId ? lag.lagMinMs : lag.lagMs) > limit) {
+      this.logger.log(`Live betting kept open on ${name}: the odds feed was ${Math.round(lag.lagMs / 1000)} s late with this goal, but ${Math.round(earlyMs / 1000)} s of that the match was already paused for it`);
+    }
   }
 
   /** A goal the feed's timeline didn't have yet when it reached the site: timed again a little later, twice at most. */
@@ -1457,12 +1465,14 @@ export class OddsSyncService implements OnModuleInit, OnModuleDestroy {
    * the feed that just brought it, logged per goal and summed up with the
    * live polling, to show what SportScore is worth.
    */
-  private async noteEarlyLead(eventId: string, score: { home: number; away: number }, source: string, seenAt: Date) {
+  /** How long before our feed an early-goal source had this goal (and paused the match), or null. */
+  private async noteEarlyLead(eventId: string, score: { home: number; away: number }, source: string, seenAt: Date): Promise<number | null> {
     const early = await this.prisma.earlyGoal.findFirst({ where: { eventId, homeScore: score.home, awayScore: score.away }, orderBy: { seenAt: "asc" }, select: { seenAt: true, source: true } });
     const lead = early ? seenAt.getTime() - early.seenAt.getTime() : null;
     const ahead = lead !== null && lead > 0 ? lead : null;
     if (this.earlyLeads.length < 5_000) this.earlyLeads.push(ahead);
     if (ahead !== null) this.logger.log(`Early goal: ${early!.source} had ${score.home}–${score.away} on event ${eventId} ${(ahead / 1000).toFixed(1)} s before our ${source} feed`);
+    return ahead;
   }
 
   /** The timeline with the half kick-offs the odds feed's clock gave for this match, where it gave them (withClockKickOffs). */

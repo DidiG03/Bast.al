@@ -960,3 +960,25 @@ test("half-time: a stopped clock during a break keeps the match open; blocked or
   assert.equal(readingStopped(parseLiveOdds(raw({ finished: true }, "Halftime"), "A", "B"), "HT"), true);
   assert.equal(readingStopped(parseLiveOdds(raw({}, "Halftime"), "A", "B"), "HT"), false);
 });
+
+test("the banner names the most serious pause: a penalty on the 1x2 over a corner taken after it", () => {
+  const now = new Date("2026-12-11T20:35:00Z");
+  const later = new Date(now.getTime() + 5_000);
+  const summary = pauseSummary(
+    [
+      { name: "Match winner", sortOrder: 0, livePausedAt: now, livePausedUntil: new Date(now.getTime() + 90_000), livePauseReason: "penalty" },
+      { name: "Total corners 9.5", sortOrder: 9, livePausedAt: later, livePausedUntil: new Date(later.getTime() + 30_000), livePauseReason: "corner" },
+    ],
+    later,
+  );
+  assert.equal(summary.reason, "penalty");
+  assert.deepEqual(summary.markets, ["Match winner"]);
+  const twoCorners = pauseSummary(
+    [
+      { name: "Total corners 9.5", sortOrder: 9, livePausedAt: now, livePausedUntil: new Date(now.getTime() + 30_000), livePauseReason: "corner" },
+      { name: "Match winner", sortOrder: 0, livePausedAt: later, livePausedUntil: new Date(later.getTime() + 20_000), livePauseReason: "swing" },
+    ],
+    later,
+  );
+  assert.equal(twoCorners.reason, "swing", "a big price swing outranks a corner");
+});

@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { freshToken, liveToken, type NotificationItem } from "../lib/api";
+import { freshToken, liveToken, TOKEN_ASK_MS, within, type NotificationItem } from "../lib/api";
 import type { LiveDelta } from "../lib/live-push";
 
 /** Mirrors the API's RealtimeEvent, plus `resync` which fires after a dropped stream comes back. */
@@ -84,7 +84,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }, 5_000);
       try {
         // A token with only a few seconds left would be refused by the time the stream opens: a fresh one then.
-        const token = await liveToken(await getToken());
+        // Each ask is bounded (TOKEN_ASK_MS): a Clerk request that hangs left the stream closed for ~45 s, so the match
+        // clock froze and a goal's pause never reached the page. Past it, the stream is tried again shortly.
+        const token = await liveToken(await within(getToken(), TOKEN_ASK_MS, null));
         if (stopped || controller !== mine) return;
         if (!token) throw new Error("no session");
         let response = await fetch("/api/backend/realtime/stream", {

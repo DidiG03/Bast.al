@@ -250,6 +250,8 @@ export class BetsService {
       input.priceChanges === "higher" ? now > sent : input.priceChanges === "never" ? false : Boolean(input.acceptOddsChanges) || takenWithoutAsking(sent, now);
     /** Live picks are only ever placed at the price on the slip. "Only higher odds" applies before kick-off (takesMove). */
     const changed: string[] = [];
+    /** The new price of each pick refused for a moved price, sent with the refusal so the slip and the board show it at once. */
+    const movedPrices: MovedPrice[] = [];
     /** Live picks whose price isn't the one the slip showed: refused whatever the slip says, so the Player sees the new price first. */
     const liveChanged: string[] = [];
     /** True when a pre-match bet is stored at a price the slip didn't show. A small move is taken; a big one needs the Player to confirm it. */
@@ -273,6 +275,7 @@ export class BetsService {
         if (live) liveChanged.push(`${selection.name} is now ${odds.toFixed(2)}`);
         else if (takesMove(pick.odds, odds)) adjusted = true;
         else changed.push(`${selection.name} is now ${odds.toFixed(2)}`);
+        if (live || !takesMove(pick.odds, odds)) movedPrices.push({ selectionId: pick.selectionId, odds: Number(odds.toFixed(2)) });
       }
       return {
         /** Null for a race pick: it's paid at the starting price. */
@@ -342,10 +345,10 @@ export class BetsService {
       pricedBuilder = { ...quote, stake: new Prisma.Decimal(input.builder.stake.toFixed(2)) };
     }
     if (liveChanged.length > 0) {
-      throw new ConflictException(`The odds changed: ${liveChanged.join(", ")}. A live bet has to be at the exact price on your slip. Check your slip and place it again.`);
+      throw oddsChanged(`The odds changed: ${liveChanged.join(", ")}. A live bet has to be at the exact price on your slip. Check your slip and place it again.`, movedPrices);
     }
     if (changed.length > 0) {
-      throw new ConflictException(`The odds changed: ${changed.join(", ")}. Check your slip and place it again.`);
+      throw oddsChanged(`The odds changed: ${changed.join(", ")}. Check your slip and place it again.`, movedPrices);
     }
     // The corners cap is checked before the wait too, so a slip over it is refused straight away; and again when it's stored.
     const cornerBets = () => [
@@ -684,9 +687,9 @@ export class BetsService {
       throw new ConflictException(`Live betting on ${waits.tooSlow} is paused: our feed for it is running too far behind. Try a match from another competition.`);
     }
     const askedOdds = new Map(live.map((pick) => [pick, pick.price === null ? null : Number(pick.price)]));
-    const refuse = (message: string) => {
+    const refuse = (message: string, prices?: MovedPrice[]) => {
       this.logger.warn(`Live slip refused for player ${playerId} after ${Date.now() - submittedAt.getTime()} ms (${delay} ms wait${longerBecause ? `, longer: ${longerBecause}` : ""}): ${message}`);
-      return new ConflictException(message);
+      return prices ? oddsChanged(message, prices) : new ConflictException(message);
     };
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     const lead = Math.min(1_000, Math.max(0, delay));
@@ -802,7 +805,9 @@ export class BetsService {
       }
       // Live: only the price the slip showed. A different one, higher or lower, is shown first.
       if (pick.price !== null && !sameLivePrice(Number(pick.price), now.odds)) {
-        throw refuse(`The odds changed: ${pick.label} is now ${now.odds.toFixed(2)}. A live bet has to be at the exact price on your slip. It was not placed, and your stake was not taken.`);
+        throw refuse(`The odds changed: ${pick.label} is now ${now.odds.toFixed(2)}. A live bet has to be at the exact price on your slip. It was not placed, and your stake was not taken.`, [
+          { selectionId: pick.selectionId, odds: Number(now.odds.toFixed(2)) },
+        ]);
       }
       const reading = this.sync.liveReading(pick.eventId);
       const audit: LiveAudit = {
@@ -1192,4 +1197,18 @@ export async function uncoveredMatches(db: Pick<Prisma.TransactionClient, "event
     select: { id: true },
   });
   return new Set(rows.map((row) => row.id));
+}
+
+/** A pick's price as it is now, sent with an "odds changed" refusal. */
+export type MovedPrice = { selectionId: string; odds: number };
+
+/**
+ * The 409 for a moved price, with the new price of each pick (`prices`), so
+ * the slip and the odds buttons show it straight away: re-reading the board
+ * after the refusal could still give the old price (the check read the feed
+ * itself, a moment newer than the board), which left Duhok v Naft Maysan
+ * showing 1.61 while every try was refused at 1.57.
+ */
+export function oddsChanged(message: string, prices: MovedPrice[]): ConflictException {
+  return new ConflictException({ statusCode: 409, error: "Conflict", message, prices });
 }

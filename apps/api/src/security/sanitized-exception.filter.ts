@@ -50,10 +50,12 @@ export class SanitizedExceptionFilter implements ExceptionFilter {
 
     let status: number;
     let message: string | string[];
+    let prices: Array<{ selectionId: string; odds: number }> | undefined;
     if (exception instanceof HttpException) {
       status = exception.getStatus();
       const body = exception.getResponse();
       message = typeof body === "string" ? body : typeof body === "object" && body && "message" in body ? (body as { message: string | string[] }).message : exception.message;
+      prices = movedPrices(body);
     } else if (isDatabaseUnavailable(exception)) {
       status = HttpStatus.SERVICE_UNAVAILABLE;
       message = BUSY_ERROR;
@@ -68,6 +70,22 @@ export class SanitizedExceptionFilter implements ExceptionFilter {
     }
 
     if (response.headersSent) return;
-    response.status(status).json({ statusCode: status, message, requestId });
+    response.status(status).json({ statusCode: status, message, requestId, ...(prices ? { prices } : {}) });
   }
+}
+
+/**
+ * The new prices an "odds changed" refusal carries (bets.service.ts
+ * oddsChanged), passed on so the slip can show them. Only pick ids and
+ * numbers get through: nothing else of an error's body is shown.
+ */
+function movedPrices(body: unknown): Array<{ selectionId: string; odds: number }> | undefined {
+  if (!body || typeof body !== "object" || !("prices" in body)) return undefined;
+  const raw = (body as { prices: unknown }).prices;
+  if (!Array.isArray(raw)) return undefined;
+  const kept = raw.flatMap((row: unknown) => {
+    const { selectionId, odds } = (row ?? {}) as { selectionId?: unknown; odds?: unknown };
+    return typeof selectionId === "string" && /^[\w-]{1,64}$/.test(selectionId) && typeof odds === "number" && Number.isFinite(odds) && odds > 1 ? [{ selectionId, odds }] : [];
+  });
+  return kept.length > 0 ? kept.slice(0, 50) : undefined;
 }

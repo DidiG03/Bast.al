@@ -298,6 +298,13 @@ export type MarketPauseSummary = {
  * given, the match's line markets as well, so a line the feed moved on from
  * (movedOnLine) can be told apart and left out.
  */
+/**
+ * Which pause a match's banner names when several are running, most serious first: the Player is told about the
+ * penalty, not the corner taken a moment later (Academico Viseu v Arouca showed "Corner just taken" over the 1x2's
+ * penalty pause).
+ */
+export const PAUSE_PRIORITY = ["withdrawn", "goal", "penalty", "var", "red", "ahead", "swing", "yellow", "corner", "reopen"] as const;
+
 export function pauseSummary(
   markets: Array<{ id?: string; key?: string; name: string; sortOrder: number; liveSuspended?: boolean; livePausedAt?: Date | null; livePausedUntil?: Date | null; liveReopenFrom?: Date | null; livePauseReason?: string | null }>,
   now: Date = new Date(),
@@ -308,8 +315,15 @@ export function pauseSummary(
     .filter((market) => !movedOnLine(market, family, now))
     .sort((a, b) => a.sortOrder - b.sortOrder);
   if (paused.length === 0) return null;
-  const latest = paused.reduce((top, market) => ((market.livePausedAt?.getTime() ?? 0) > (top.livePausedAt?.getTime() ?? 0) ? market : top));
-  // The banner names the newest pause and the markets that pause covers, so a corner doesn't list the goal markets still waiting.
+  // The banner names the most serious pause (a penalty over a corner that came after it), the newest of equals, and the
+  // markets that pause covers, so a corner doesn't list the goal markets still waiting.
+  const rank = (market: (typeof paused)[number]) => PAUSE_PRIORITY.indexOf((market.livePauseReason ?? "goal") as (typeof PAUSE_PRIORITY)[number]);
+  const latest = paused.reduce((top, market) => {
+    const a = rank(market);
+    const b = rank(top);
+    const better = (a === -1 ? 99 : a) - (b === -1 ? 99 : b);
+    return better < 0 || (better === 0 && (market.livePausedAt?.getTime() ?? 0) > (top.livePausedAt?.getTime() ?? 0)) ? market : top;
+  });
   const covered = paused.filter((market) => market.livePauseReason === latest.livePauseReason);
   const until = Math.max(...covered.map((market) => pauseDeadline({ pausedAt: market.livePausedAt, until: market.livePausedUntil, reason: market.livePauseReason }, now)!));
   // The lines of one market are named once: "Total corners", not "Total corners 10.5, Total corners 11.5 and 2 more".

@@ -383,15 +383,28 @@ export function playerSafeMessage(message: string, status: number): string {
   return message;
 }
 
+/** A pick's price as it is now, sent with an "odds changed" refusal (the API's oddsChanged). */
+export type MovedPrice = { selectionId: string; odds: number };
+
 /** An API error: `message` is in the reader's language, `original` is the API's English, for code that reacts to it. */
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly original: string,
     readonly status: number,
+    /** With an "odds changed" refusal: each refused pick's new price, to show at once. */
+    readonly prices?: MovedPrice[],
   ) {
     super(message);
   }
+}
+
+/** The new prices an error body carries, if any (only well-formed rows). */
+function movedPricesOf(body: unknown): MovedPrice[] | undefined {
+  const raw = body && typeof body === "object" ? (body as { prices?: unknown }).prices : undefined;
+  if (!Array.isArray(raw)) return undefined;
+  const rows = raw.filter((row): row is MovedPrice => Boolean(row) && typeof row.selectionId === "string" && typeof row.odds === "number" && Number.isFinite(row.odds) && row.odds > 1);
+  return rows.length > 0 ? rows : undefined;
 }
 
 /**
@@ -432,6 +445,29 @@ export async function liveToken(token: string | null | undefined): Promise<strin
   return (await freshToken()) ?? token;
 }
 
+/** How long one ask to Clerk for a token may take before the page goes on without it. */
+export const TOKEN_ASK_MS = 4_000;
+
+/**
+ * A promise's answer, or `fallback` once `ms` passes. Clerk's token requests can hang (two timed out for ~40 s
+ * while a live bet sat on "confirming"): a renewal never holds a bet or a page up longer than this.
+ */
+export function within<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
+}
+
 type ClerkWindow = { Clerk?: { session?: { getToken: (options: { skipCache: boolean }) => Promise<string | null> } | null } };
 
 /**
@@ -440,7 +476,7 @@ type ClerkWindow = { Clerk?: { session?: { getToken: (options: { skipCache: bool
  */
 export async function freshToken(): Promise<string | null> {
   if (typeof window === "undefined") return null;
-  const ask = () => (window as unknown as ClerkWindow).Clerk?.session?.getToken({ skipCache: true }).catch(() => null) ?? Promise.resolve(null);
+  const ask = () => within((window as unknown as ClerkWindow).Clerk?.session?.getToken({ skipCache: true }) ?? Promise.resolve(null), TOKEN_ASK_MS, null);
   const first = await ask();
   if (first) return first;
   await new Promise((resolve) => setTimeout(resolve, 600));
@@ -497,7 +533,7 @@ export async function apiFetch<T>(
     // In the browser, show the API's (English) message in the reader's language.
     // Server components keep it as it is: the dashboard layout reads it.
     const shown = typeof window === "undefined" ? message : parts.map((part) => translateServer(currentBrowserLang(), part)).join(", ");
-    throw new ApiError(shown, message, res.status);
+    throw new ApiError(shown, message, res.status, movedPricesOf(body));
   }
 
   const body = (await res.json()) as T;

@@ -4514,7 +4514,7 @@ button.odds-selection:hover,
 /* Player controls: the panels' squared corners, not pills (the Bet page's language). */
 .role-player .odds-selection,
 .role-player .bet-chip,
-.role-player button:not(.secondary):not(.text-button):not(.tab-button):not(.sport-option):not(.bet-mode-option):not(.bet-chip):not(.match-centre-tab):not(.quarry-spin):not(.quarry-turbo):not(.quarry-glass):not(.deep-cabinet *):not(.clov-cabinet *):not(.vault-cabinet *) {
+.role-player button:not(.secondary):not(.text-button):not(.tab-button):not(.sport-option):not(.bet-mode-option):not(.bet-chip):not(.match-centre-tab):not(.quarry-spin):not(.quarry-turbo):not(.quarry-glass):not(.deep-cabinet *):not(.clov-cabinet *):not(.vault-cabinet *):not(.wallet-card *):not(.casino-pager *):not(.bm-match.is-vs:not(.is-solo) .bm-odds *) {
   border-radius: var(--radius-control, 10px);
 }
 
@@ -4576,7 +4576,7 @@ button.odds-selection:hover,
    same low specificity can end up deciding the color instead — including on a
    page that isn't even admin-themed. This simply always wins here. */
 /* Not on a game table: it's dark in both themes, and its text stays light (below). */
-.role-player :is(h1, h2, h3, strong):not(:where(.slot-cabinet, .roulette-cabinet, .blackjack-cabinet, .mines-cabinet, .penalty-cabinet, .plinko-cabinet, .dice-cabinet, .keno-cabinet, .coin-cabinet, .scratch-cabinet, .candy-cabinet) *),
+.role-player :is(h1, h2, h3, strong):not(:where(.slot-cabinet, .roulette-cabinet, .blackjack-cabinet, .mines-cabinet, .penalty-cabinet, .plinko-cabinet, .dice-cabinet, .keno-cabinet, .coin-cabinet, .scratch-cabinet, .candy-cabinet, .wallet-card) *),
 .role-player .odds-team {
   color: var(--text);
 }
@@ -5463,6 +5463,244 @@ button.is-blocked {
 @media (prefers-reduced-motion: reduce) {
   .toast-celebrate {
     animation: none;
+  }
+}
+
+/* My money: the balance card. Lime in both themes, dark text and dark buttons on it. */
+.wallet-card {
+  position: relative;
+  display: grid;
+  gap: 1.3rem;
+  margin-bottom: 1.1rem;
+  padding: 1.6rem 1.1rem 1.1rem;
+  border-radius: 32px;
+  /* Top to bottom, so the whole bottom edge is exactly the tab's colour. */
+  background: linear-gradient(180deg, #e4fb72, #cdf244 50%, #bde52a);
+  color: #10160a;
+  box-shadow: 0 14px 40px rgb(150 200 0 / 16%);
+}
+
+/* The page's title, on the lime above the balance. */
+.wallet-card-heading {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0 0.6rem;
+}
+
+.wallet-card-heading h1 {
+  margin: 0;
+  color: #10160a;
+}
+
+.wallet-card-heading p {
+  margin: 0;
+  color: #34421f;
+  font-weight: 500;
+}
+
+.wallet-card-inner {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.5rem 1.6rem 1.4rem;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #f0fd9e, #e6fa83);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 1px 2px rgb(60 90 0 / 12%);
+}
+
+.wallet-card-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 600;
+  color: #1d2612;
+}
+
+.wallet-card-amount {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.wallet-card-amount strong {
+  font-size: clamp(2.3rem, 7vw, 3.4rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.wallet-card-amount small {
+  margin-left: 0.05em;
+  font-size: 0.5em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.wallet-card .wallet-card-eye {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #d4f25a;
+  color: #3d5a00;
+  cursor: pointer;
+}
+
+.wallet-card .wallet-card-eye svg {
+  width: 20px;
+  height: 20px;
+}
+
+.wallet-card-trend {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #2b3520;
+}
+
+.wallet-card-badge {
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.wallet-card-badge.is-up {
+  background: #16871f;
+  color: #e9ffd6;
+}
+
+.wallet-card-badge.is-down {
+  background: #b8263a;
+  color: #fff0f2;
+}
+
+.wallet-card-badge.is-flat {
+  background: rgb(16 22 10 / 12%);
+  color: #10160a;
+}
+
+.wallet-card-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.wallet-card .wallet-card-action {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #10160a;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.wallet-card-icon {
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 18px;
+  background: #11150c;
+  color: #e4fb7a;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.wallet-card .wallet-card-action:hover .wallet-card-icon {
+  background: #232a17;
+  transform: translateY(-2px);
+}
+
+.wallet-card .wallet-card-action:active .wallet-card-icon {
+  transform: scale(0.96);
+}
+
+.wallet-card .wallet-card-action:focus-visible {
+  outline: none;
+}
+
+.wallet-card .wallet-card-action:focus-visible .wallet-card-icon,
+.wallet-card .wallet-card-eye:focus-visible,
+.wallet-card .wallet-card-notch:focus-visible {
+  outline: 2px solid #10160a;
+  outline-offset: 2px;
+}
+
+/* The tab under the card: it takes you down to the history. */
+.wallet-card .wallet-card-notch {
+  position: absolute;
+  left: 50%;
+  /* One pixel tucked under the block so no seam shows between them. */
+  bottom: calc(-1.85rem + 1px);
+  display: grid;
+  place-items: center;
+  width: 7.5rem;
+  height: 1.85rem;
+  padding: 0 0 0.3rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #10160a;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+/* Keep it centred when the general pressed-button shrink applies. */
+.wallet-card .wallet-card-notch:not(:disabled):active {
+  transform: translateX(-50%) scale(0.97);
+}
+
+.wallet-card .wallet-card-notch-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #bde52a;
+}
+
+.wallet-card .wallet-card-notch > svg:not(.wallet-card-notch-shape) {
+  position: relative;
+  width: 20px;
+  height: 20px;
+}
+
+.money-history {
+  scroll-margin-top: 5rem;
+}
+
+@media (max-width: 480px) {
+  .wallet-card {
+    padding: 1.3rem 0.7rem 0.7rem;
+    border-radius: 28px;
+  }
+
+  .wallet-card-inner {
+    padding: 1.2rem 1.1rem 1.1rem;
+  }
+
+  .wallet-card-icon {
+    width: 3.1rem;
+    height: 3.1rem;
+    border-radius: 15px;
+  }
+
+  .wallet-card .wallet-card-action {
+    font-size: 0.85rem;
   }
 }
 
@@ -26628,3 +26866,743 @@ button.reef-bar-field:disabled {
 }
 
 
+
+/* My money history, like a wallet app's transactions: no boxed list, a dark tile with a line icon,
+   the title and its details, and the amount with its time on the right. */
+.role-player .money-page .money-list {
+  gap: 0.15rem;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.role-player .money-page .money-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.2rem 0.85rem;
+  padding: 0.65rem 0.5rem;
+  border: 0;
+  border-radius: 14px;
+}
+
+.role-player .money-page .money-row + .money-row {
+  border-top: 0;
+}
+
+.role-player .money-page .money-row:hover {
+  background: var(--surface-2, rgb(255 255 255 / 3%));
+}
+
+.role-player .money-page .money-icon,
+.role-player .money-page .money-icon.is-in,
+.role-player .money-page .money-icon.is-out,
+.role-player .money-page .money-icon.is-stake {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: start;
+  width: 2.9rem;
+  height: 2.9rem;
+  border-radius: 14px;
+  background: var(--surface-3, #1d2313);
+  color: var(--accent);
+}
+
+.role-player .money-page .money-icon svg {
+  width: 21px;
+  height: 21px;
+}
+
+.role-player .money-page .money-row-text {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  gap: 0.2rem;
+}
+
+.role-player .money-page .money-row-text > strong {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.role-player .money-page .money-row-text > span {
+  grid-column: auto;
+  font-size: 0.8rem;
+}
+
+.role-player .money-page .money-row-side {
+  display: grid;
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-self: center;
+  justify-items: end;
+  gap: 0.2rem;
+}
+
+.role-player .money-page .money-row-side .money-amount {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.role-player .money-page .money-row-side .money-time {
+  min-width: 0;
+  font-size: 0.78rem;
+}
+
+.role-player .money-page .money-rounds-toggle {
+  grid-row: 3;
+  grid-column: 2 / -1;
+}
+
+.role-player .money-page .money-rounds {
+  grid-row: 4;
+  grid-column: 2 / -1;
+}
+
+.role-player .money-page .money-day-label {
+  margin-top: 0.9rem;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+@media (max-width: 480px) {
+  .role-player .money-page .money-row {
+    gap: 0.2rem 0.7rem;
+    padding: 0.6rem 0.25rem;
+  }
+
+  .role-player .money-page .money-icon {
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 12px;
+  }
+
+  /* The older phone layout placed these in the row's columns; here they sit in their own stacks. */
+  .role-player .money-page .money-row-text > *,
+  .role-player .money-page .money-row-side > * {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+/* My money: the lime block runs to the page's sides, rounded only underneath. */
+.role-player .money-page .wallet-card {
+  margin-inline: -1.35rem;
+  margin-top: -0.5rem;
+  margin-bottom: 2.4rem;
+  border-radius: 0 0 32px 32px;
+  padding-inline: 1.35rem;
+}
+
+@media (max-width: 760px) {
+  .role-player .money-page .wallet-card {
+    margin-inline: calc(-1 * max(0.85rem, env(safe-area-inset-left))) calc(-1 * max(0.85rem, env(safe-area-inset-right)));
+    padding-inline: 0.85rem;
+  }
+}
+
+/* My money filters: a pill switch for the kind, a rounded search, the in/out choice and the dates in tidy rows,
+   and pill buttons for the quick day ranges. The chosen option is filled lime, like the balance block. */
+.role-player .money-page .money-kind-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  overflow: visible;
+  border: 1px solid var(--hairline, var(--border));
+  border-radius: 16px;
+  background: var(--surface-2, var(--bg));
+}
+
+.role-player .money-page .money-kind-tabs button.bet-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.role-player .money-page .money-ranges {
+  gap: 0.45rem;
+  padding-bottom: 0.1rem;
+  border-bottom: 0;
+}
+
+.role-player .money-page .money-ranges button.bet-chip {
+  min-height: 2.2rem;
+  padding: 0.35rem 0.95rem;
+  border: 1px solid var(--hairline-strong, var(--border));
+  border-radius: 999px;
+  background: var(--surface-2, transparent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.role-player .money-page .money-kind-tabs button.bet-chip:not(.is-active):hover,
+.role-player .money-page .money-ranges button.bet-chip:not(.is-active):hover {
+  background: var(--surface-3, rgb(255 255 255 / 4%));
+  color: var(--text);
+}
+
+.role-player .money-page .money-ranges button.bet-chip:not(.is-active):hover {
+  border-color: var(--hairline-strong, var(--border));
+}
+
+.role-player .money-page .money-kind-tabs button.bet-chip.is-active,
+.role-player .money-page .money-ranges button.bet-chip.is-active {
+  border-color: transparent;
+  background: #d2f83c;
+  color: #10160a;
+}
+
+.role-player .money-page .money-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 0.6rem;
+}
+
+.role-player .money-page .money-search input,
+.role-player .money-page .money-direction,
+.role-player .money-page .money-dates input {
+  height: 2.75rem;
+  border: 1px solid var(--hairline-strong, var(--border));
+  border-radius: 14px;
+  background-color: var(--surface-2, var(--bg));
+  font-size: 0.9rem;
+}
+
+.role-player .money-page .money-search input {
+  padding-left: 2.4rem;
+  background-position: 0.85rem center;
+  background-size: 1rem;
+}
+
+.role-player .money-page .money-direction {
+  padding: 0 0.85rem;
+}
+
+.role-player .money-page .money-dates {
+  display: grid;
+  /* minmax(0, …): a column may shrink below its box's own minimum width, which iPhone date boxes have. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+/* The From and To names sit above their boxes, so the two boxes line up as a pair. */
+.role-player .money-page .money-filters .money-dates label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.role-player .money-page .money-dates input {
+  /* Safari on iPhone draws its own date box with a fixed minimum width; drop that so it fits its column. */
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 2.1rem 0 0.7rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  /* iPhone shows an empty date box as blank: a calendar mark says it is a date to pick. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa189' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='3'/%3E%3Cpath d='M4 10h16M9 3v4M15 3v4'/%3E%3C/svg%3E");
+  background-position: right 0.8rem center;
+  background-repeat: no-repeat;
+  background-size: 1.05rem;
+  line-height: 2.75rem;
+  text-align: left;
+}
+
+.role-player .money-page .money-dates input::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: left;
+}
+
+/* The browser's own calendar button sits under our mark; it stays clickable but invisible, so there is one icon. */
+.role-player .money-page .money-dates input::-webkit-calendar-picker-indicator {
+  margin: 0 -1.7rem 0 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .role-player .money-page .money-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .role-player .money-page .money-kind-tabs button.bet-chip {
+    font-size: 0.8125rem;
+  }
+}
+
+/* Casino lobby on a phone: five games a page, and round page buttons under them. */
+.casino-lobby-paged {
+  display: grid;
+  gap: 1rem;
+  scroll-margin-top: 5rem;
+}
+
+.casino-pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.casino-pager button {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  padding: 0;
+  border: 1px solid var(--hairline-strong, var(--border));
+  border-radius: 999px;
+  background: var(--surface-2, var(--bg-elevated));
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.casino-pager .casino-pager-step svg {
+  display: block;
+}
+
+.casino-pager button:not(:disabled):not(.is-active):hover {
+  background: var(--surface-3, var(--bg-elevated));
+}
+
+.casino-pager button.is-active {
+  border-color: transparent;
+  background: #d2f83c;
+  color: #10160a;
+}
+
+.casino-pager button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ——— Bet page: every match a card, home and away facing each other ———
+   Crests in large circles on either side with the names under them, the time (or the live minute) on top, "VS" or
+   the score in the middle, and the main market's prices as pills along the bottom. The markup is the usual row;
+   only the layout changes, so stars, stats, pauses and opening the markets work as before. Matches with one side
+   (races, outrights) keep the plain row. */
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) {
+  margin: 0 0 0.75rem;
+  overflow: hidden;
+  border: 1px solid var(--hairline, var(--border));
+  border-radius: 24px;
+  background: linear-gradient(160deg, var(--surface-2, #171b10), var(--surface-1, #111409));
+  box-shadow: var(--player-card-shadow, 0 8px 24px rgb(0 0 0 / 22%));
+}
+
+/* Live: a lime edge all round instead of the bar on the left. */
+.role-player .bet-page .bm-match.is-vs.is-live:not(.is-solo) {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.role-player .bet-page .bm-match.is-vs.is-live:not(.is-solo)::before {
+  display: none;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-row,
+.role-player .bet-page .bm-match.is-vs:not(.is-solo):not(.is-expanded) .bm-row {
+  grid-template-areas:
+    "star when tools"
+    "home score away"
+    "odds odds odds";
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.55rem 0.5rem;
+  min-height: 0;
+  padding: 0.75rem 0.9rem 0.95rem;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo):not(.is-expanded) .bm-row:hover {
+  background: none;
+}
+
+/* The teams' wrappers step aside, so each team, the score and the tools sit in the card's own grid. */
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) :is(.bm-teams, .bm-team-block) {
+  display: contents;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-row > .match-star {
+  grid-area: star;
+  justify-self: start;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-when {
+  grid-area: when;
+  justify-content: center;
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-tools {
+  grid-area: tools;
+  justify-self: end;
+  min-height: 2rem;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-team {
+  display: block;
+  min-width: 0;
+  cursor: inherit;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-team:first-child {
+  grid-area: home;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-team:nth-child(2) {
+  grid-area: away;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-side {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.45rem;
+  text-align: center;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-teams.is-openable .bm-side {
+  cursor: pointer;
+}
+
+/* The crest in a large round frame, like a flag in a coin. A club without a crest shows its initials in the same
+   frame (the older list hid those on phones, where the rows were narrow). */
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-side :is(.team-crest, .team-badge) {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 3.4rem;
+  height: 3.4rem;
+  padding: 0.55rem;
+  border: 2px solid var(--hairline-strong, var(--border));
+  border-radius: 50%;
+  background: var(--surface-3, #1e2416);
+  object-fit: contain;
+  font-size: 1rem;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-team-name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+/* Middle: the score once it's played, "VS" before. */
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-score-col {
+  display: flex;
+  grid-area: score;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem 0.35rem;
+  min-width: 3.2rem;
+  align-self: start;
+  margin-top: 1.05rem;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-score-col:not(:has(.bm-score))::before {
+  content: "VS";
+  color: var(--muted);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-score {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-score + .bm-score::before {
+  content: "–";
+  margin-right: 0.35rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-shootout {
+  flex-basis: 100%;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+/* Prices as pills along the bottom; the chosen one is lime, like the rest of the site. */
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-odds {
+  grid-area: odds;
+  margin-top: 0.35rem;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) button.bm-pick,
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) button.bm-more {
+  height: 2.6rem;
+  min-height: 2.6rem;
+  border: 1px solid var(--hairline-strong, var(--border));
+  border-radius: 999px;
+  background: var(--surface-3, #1e2416);
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) button.bm-pick {
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0 0.75rem;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) button.bm-pick.is-selected {
+  border-color: transparent;
+  background: linear-gradient(135deg, #e0fb6a, #a9d334);
+  box-shadow: 0 6px 18px rgb(170 220 40 / 25%);
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-settled {
+  justify-content: center;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) > :is(.bm-note, .bet-paused) {
+  margin-inline: 0.9rem;
+}
+
+/* ——— Bet page around the match cards: the same rounded, pill-shaped language ———
+   Sections, sports and days are pills (the chosen one lime); the search and filters are rounded boxes; a league is
+   a plain heading over its cards, not a panel around them; the cards sit in a grid that fills wider screens. */
+.role-player .bet-page-head .bet-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--hairline, var(--border));
+  border-radius: 16px;
+  background: var(--surface-2, var(--bg-elevated));
+}
+
+.role-player .bet-page-head .bet-tabs .tab-button {
+  min-height: 2.3rem;
+  border: 0;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+.role-player .bet-page-head .bet-tabs .tab-button.is-active {
+  background: #d2f83c;
+  color: #10160a;
+}
+
+.role-player .bet-page .sport-switch {
+  gap: 0.45rem;
+  padding: 0.1rem 0 0.2rem;
+  border-bottom: 0;
+}
+
+.role-player .bet-page button.sport-option {
+  flex: none;
+  gap: 0.45rem;
+  min-height: 2.6rem;
+  padding: 0 1.05rem 0 0.8rem;
+  border: 1px solid var(--hairline-strong, var(--border));
+  border-radius: 999px;
+  background: var(--surface-2, transparent);
+  font-weight: 700;
+}
+
+.role-player .bet-page button.sport-option:not(.is-active):hover {
+  background: var(--surface-3, transparent);
+}
+
+/* The chosen sport: outlined in lime on a lime tint, like a lit button. */
+.role-player .bet-page button.sport-option.is-active {
+  border-color: color-mix(in srgb, var(--accent) 75%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2, transparent));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text);
+}
+
+.role-player .bet-page .bet-filters {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.role-player .bet-page .bet-filters-row {
+  --bet-filter-h: 2.75rem;
+  gap: 0.5rem;
+}
+
+.role-player .bet-page .bet-filters-row input[type="search"] {
+  max-width: none;
+}
+
+.role-player .bet-page .bet-filters input[type="search"],
+.role-player .bet-page .bet-league-filter,
+.role-player .bet-page .country-filter-button {
+  border-radius: 14px;
+  background-color: var(--surface-2, var(--bg-elevated));
+}
+
+.role-player .bet-page .bet-filters input[type="search"] {
+  padding-left: 2.4rem;
+  background-position: 0.85rem center;
+  background-size: 1rem;
+  font-size: 0.9rem;
+}
+
+.role-player .bet-page .bet-day-chips {
+  gap: 0.45rem;
+}
+
+.role-player .bet-page .bet-day-chips button.bet-chip {
+  min-height: 2.3rem;
+  padding: 0.3rem 0.95rem;
+  border: 1px solid var(--hairline-strong, var(--border));
+  border-radius: 999px;
+  background: var(--surface-2, transparent);
+  font-weight: 700;
+}
+
+.role-player .bet-page .bet-day-chips button.bet-chip:not(.is-active):hover {
+  border-color: var(--hairline-strong, var(--border));
+  background: var(--surface-3, transparent);
+}
+
+.role-player .bet-page .bet-day-chips button.bet-chip.is-active {
+  border-color: transparent;
+  background: #d2f83c;
+  color: #10160a;
+}
+
+.role-player .bet-page .bet-day-chips .bet-chip.is-active .bet-chip-count {
+  background: rgb(16 22 10 / 14%);
+  color: #10160a;
+}
+
+/* A league: its name as a heading, its cards under it in a grid; no panel round them. */
+.role-player .bet-page .bm-league:has(> .bm-match.is-vs) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  gap: 0.75rem;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.role-player .bet-page .bm-league:has(> .bm-match.is-vs) > .bm-league-head {
+  display: flex;
+  grid-column: 1 / -1;
+  min-height: 0;
+  padding: 0.35rem 0.2rem 0;
+  border: 0;
+  background: none;
+  font-size: 0.9rem;
+}
+
+.role-player .bet-page .bm-league:has(> .bm-match.is-vs) .bm-league-name {
+  font-weight: 800;
+}
+
+/* Each card says 1, X and 2 on its own buttons, so the header row of them goes. */
+.role-player .bet-page .bm-league:has(> .bm-match.is-vs) .bm-odds-legend {
+  display: none;
+}
+
+.role-player .bet-page .bm-league:has(> .bm-match.is-vs) .bm-league-count {
+  min-width: 1.6rem;
+  height: 1.6rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--surface-3, rgb(255 255 255 / 6%));
+  color: var(--text-2);
+  font-size: 0.75rem;
+}
+
+.role-player .bet-page .bm-league > .bm-match.is-vs:not(.is-solo) {
+  margin: 0;
+}
+
+/* The day's heading: larger, without the rule running after it. */
+.role-player .bet-page .odds-day:has(.bm-match.is-vs) > .odds-day-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  color: var(--text);
+  font-size: 1.05rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.role-player .bet-page .odds-day:has(.bm-match.is-vs) > .odds-day-label::after {
+  display: none;
+}
+
+/* The sports sit side by side at their own width, scrolling sideways when they don't fit. */
+.role-player .bet-page .sport-switch {
+  display: flex;
+  justify-self: stretch;
+  max-width: 100%;
+}
+
+/* Club crests on the match cards: the picture alone, no frame or grey circle behind it. */
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-side .team-crest {
+  padding: 0.15rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* No crest: the initials keep a soft circle (without one they'd float), but no outline. */
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-side .team-badge {
+  border: 0;
+}
+
+/* The price pills on the match cards: see-through, just the outline, so the card shows behind them. */
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) button.bm-pick:not(.is-selected),
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) button.bm-more:not(.is-open) {
+  background: transparent;
+}
+
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) button.bm-pick:not(.is-selected):not(:disabled):hover,
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) button.bm-more:not(.is-open):hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+/* Thinner outlines on the price pills: half a pixel on sharp screens (a full one elsewhere), in the softer line colour. */
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) button.bm-pick:not(.is-selected),
+.role-player .bet-page .bm-match.is-vs:not(.is-solo) button.bm-more {
+  border-width: 0.5px;
+  border-color: var(--hairline-strong, var(--border));
+}

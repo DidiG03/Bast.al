@@ -2,7 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Children, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BOOK_COVER, bookSymbolImage } from "../../../components/book-symbols";
 import { HelpTip } from "../../../components/help-tip";
 import { useConfirm } from "../../../components/confirm-dialog";
@@ -107,7 +107,7 @@ function CasinoLobby() {
           <p style={{ margin: 0 }}>{casinoClosed ? ts(casinoClosed) : t("No games are open right now.")}</p>
         </div>
       ) : (
-        <div className="casino-lobby">
+        <PagedLobby>
           {has("slot") ? (
             <Link className="casino-tile is-slot" href="/dashboard/casino/slot">
               <span className="casino-tile-art" aria-hidden="true">
@@ -291,9 +291,90 @@ function CasinoLobby() {
               </span>
             </Link>
           ) : null}
-        </div>
+        </PagedLobby>
       )}
     </div>
+  );
+}
+
+/** On a phone the games are one per row, so the lobby shows this many at a time, with pages to move between. */
+const LOBBY_PAGE_SIZE = 5;
+/** The width at which the lobby is one game per row (it fits two from about 39rem). */
+const LOBBY_ONE_COLUMN = "(max-width: 640px)";
+/** The page a Player was on, kept for this tab so Back from a game returns to it. */
+const LOBBY_PAGE_KEY = "shtatat.casino.lobbyPage";
+
+/** The lobby's tiles: all of them on wider screens, a page of five on a phone. Games turned off aren't counted. */
+function PagedLobby({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
+  const tiles = Children.toArray(children);
+  const [phone, setPhone] = useState(false);
+  const [page, setPage] = useState(0);
+  const top = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const query = window.matchMedia(LOBBY_ONE_COLUMN);
+    const follow = () => setPhone(query.matches);
+    follow();
+    query.addEventListener("change", follow);
+    try {
+      const kept = Number(window.sessionStorage.getItem(LOBBY_PAGE_KEY));
+      if (Number.isInteger(kept) && kept > 0) setPage(kept);
+    } catch {
+      // Storage can be blocked: start on the first page.
+    }
+    return () => query.removeEventListener("change", follow);
+  }, []);
+
+  const pages = Math.max(1, Math.ceil(tiles.length / LOBBY_PAGE_SIZE));
+  // Fewer games than when the page was kept (one was turned off): stay on the last page there is.
+  const current = Math.min(page, pages - 1);
+
+  function go(next: number) {
+    setPage(next);
+    try {
+      window.sessionStorage.setItem(LOBBY_PAGE_KEY, String(next));
+    } catch {
+      // Not kept; the page still changes.
+    }
+    top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  if (!phone || pages === 1) return <div className="casino-lobby">{tiles}</div>;
+
+  return (
+    <div className="casino-lobby-paged" ref={top}>
+      <div className="casino-lobby">{tiles.slice(current * LOBBY_PAGE_SIZE, (current + 1) * LOBBY_PAGE_SIZE)}</div>
+      <nav className="casino-pager" aria-label={t("Page {page} of {pages}", { page: current + 1, pages })}>
+        <button type="button" className="casino-pager-step" onClick={() => go(current - 1)} disabled={current === 0} aria-label={t("Previous")}>
+          <PagerArrow flip />
+        </button>
+        {Array.from({ length: pages }, (_, index) => (
+          <button
+            key={index}
+            type="button"
+            className={`casino-pager-page${index === current ? " is-active" : ""}`}
+            onClick={() => go(index)}
+            aria-current={index === current ? "page" : undefined}
+            aria-label={t("Page {page} of {pages}", { page: index + 1, pages })}
+          >
+            {index + 1}
+          </button>
+        ))}
+        <button type="button" className="casino-pager-step" onClick={() => go(current + 1)} disabled={current === pages - 1} aria-label={t("Next")}>
+          <PagerArrow />
+        </button>
+      </nav>
+    </div>
+  );
+}
+
+/** The pager's arrow, drawn so it sits in the middle of its round button (a text ‹ › sits off-centre). */
+function PagerArrow({ flip = false }: { flip?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={flip ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"} />
+    </svg>
   );
 }
 

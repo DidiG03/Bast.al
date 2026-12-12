@@ -28,6 +28,28 @@ const MATCHES: MockMatch[] = [
   { id: 900006, league: [9003, "Serie A", "Italy"], home: "Inter", away: "Juventus", kickoff: 300, odds: [2.05, 3.25, 3.7, 2.1, 1.72] },
   { id: 900007, league: [9004, "UEFA Champions League", "World"], home: "Real Madrid", away: "Bayern Munich", kickoff: 2700, odds: [2.2, 3.6, 3.0, 1.6, 2.35] },
   { id: 900008, league: [9005, "La Liga", "Spain"], home: "Barcelona", away: "Sevilla", kickoff: -20, odds: [1.4, 4.9, 7.5, 1.45, 2.7] },
+  // More matches, so a local lobby looks like a real match day: more live at different minutes (one at half-time),
+  // long team names, and kick-offs spread over the next two days.
+  { id: 900009, league: [9002, "Premier League", "England"], home: "Manchester City", away: "Tottenham Hotspur", kickoff: -5, odds: [1.45, 4.6, 6.5, 1.5, 2.55] },
+  { id: 900010, league: [9002, "Premier League", "England"], home: "Brighton & Hove Albion", away: "Wolverhampton Wanderers", kickoff: -70, odds: [2.0, 3.5, 3.6, 1.75, 2.05] },
+  { id: 900011, league: [9003, "Serie A", "Italy"], home: "AC Milan", away: "Napoli", kickoff: -50, odds: [2.4, 3.3, 2.9, 1.95, 1.85] },
+  { id: 900012, league: [9003, "Serie A", "Italy"], home: "Udinese", away: "Lazio", kickoff: -88, odds: [3.1, 3.2, 2.35, 2.2, 1.65] },
+  { id: 900013, league: [9005, "La Liga", "Spain"], home: "Atlético Madrid", away: "Real Sociedad", kickoff: -35, odds: [1.75, 3.6, 5.0, 2.1, 1.72] },
+  { id: 900014, league: [9006, "Bundesliga", "Germany"], home: "Borussia Dortmund", away: "RB Leipzig", kickoff: -62, odds: [2.15, 3.7, 3.1, 1.55, 2.4] },
+  { id: 900015, league: [9007, "Ligue 1", "France"], home: "Paris Saint-Germain", away: "Olympique de Marseille", kickoff: 10, odds: [1.35, 5.2, 8.0, 1.5, 2.55] },
+  { id: 900016, league: [9001, "Abissnet Superiore", "Albania"], home: "Skënderbeu", away: "Kukësi", kickoff: 45, odds: [2.3, 3.0, 3.1, 2.3, 1.6] },
+  { id: 900017, league: [9001, "Abissnet Superiore", "Albania"], home: "Laçi", away: "Bylis", kickoff: 95, odds: [2.0, 3.1, 3.8, 2.35, 1.58] },
+  { id: 900018, league: [9006, "Bundesliga", "Germany"], home: "Bayer Leverkusen", away: "VfB Stuttgart", kickoff: 150, odds: [1.85, 3.9, 4.0, 1.5, 2.6] },
+  { id: 900019, league: [9007, "Ligue 1", "France"], home: "AS Monaco", away: "Lille", kickoff: 240, odds: [2.1, 3.5, 3.3, 1.8, 2.0] },
+  { id: 900020, league: [9008, "Eredivisie", "Netherlands"], home: "Ajax", away: "PSV Eindhoven", kickoff: 420, odds: [2.6, 3.7, 2.5, 1.45, 2.75] },
+  { id: 900021, league: [9009, "Primeira Liga", "Portugal"], home: "Benfica", away: "FC Porto", kickoff: 600, odds: [2.25, 3.3, 3.2, 1.95, 1.85] },
+  { id: 900022, league: [9010, "Süper Lig", "Turkey"], home: "Galatasaray", away: "Fenerbahçe", kickoff: 780, odds: [2.05, 3.6, 3.4, 1.6, 2.3] },
+  { id: 900023, league: [9004, "UEFA Champions League", "World"], home: "Manchester United", away: "Borussia Mönchengladbach", kickoff: 1380, odds: [1.9, 3.7, 3.9, 1.65, 2.2] },
+  { id: 900024, league: [9004, "UEFA Champions League", "World"], home: "Inter", away: "Arsenal", kickoff: 2700, odds: [2.7, 3.3, 2.6, 2.05, 1.78] },
+  { id: 900025, league: [9011, "Scottish Premiership", "Scotland"], home: "Celtic", away: "Rangers", kickoff: 1620, odds: [1.95, 3.8, 3.6, 1.55, 2.45] },
+  { id: 900026, league: [9012, "Major League Soccer", "USA"], home: "Inter Miami", away: "Los Angeles FC", kickoff: 1900, odds: [2.2, 3.9, 2.85, 1.4, 2.95] },
+  { id: 900027, league: [9005, "La Liga", "Spain"], home: "Real Betis", away: "Villarreal", kickoff: 2200, odds: [2.35, 3.4, 3.0, 1.85, 1.95] },
+  { id: 900028, league: [9002, "Premier League", "England"], home: "Aston Villa", away: "Nottingham Forest", kickoff: 2500, odds: [1.7, 3.9, 4.8, 1.8, 2.0] },
 ];
 
 const SEASON = 2026;
@@ -74,8 +96,38 @@ function odds(match: MockMatch): RawOdds {
         name: "Bet365",
         bets: [
           { id: 1, name: "Match Winner", values: [{ value: "Home", odd: home }, { value: "Draw", odd: draw }, { value: "Away", odd: away }] },
-          { id: 5, name: "Goals Over/Under", values: [{ value: "Over 1.5", odd: "1.25" }, { value: "Over 2.5", odd: over }, { value: "Under 2.5", odd: under }] },
+          {
+            id: 5,
+            name: "Goals Over/Under",
+            values: [
+              { value: "Over 0.5", odd: "1.06" },
+              { value: "Under 0.5", odd: "9.50" },
+              { value: "Over 1.5", odd: "1.25" },
+              { value: "Under 1.5", odd: "3.75" },
+              { value: "Over 2.5", odd: over },
+              { value: "Under 2.5", odd: under },
+              { value: "Over 3.5", odd: "3.10" },
+              { value: "Under 3.5", odd: "1.33" },
+            ],
+          },
           { id: 8, name: "Both Teams Score", values: [{ value: "Yes", odd: "1.80" }, { value: "No", odd: "1.95" }] },
+          { id: 2, name: "Home/Away", values: [{ value: "Home", odd: dc(match.odds[0], match.odds[1] * 3) }, { value: "Away", odd: dc(match.odds[2], match.odds[1] * 3) }] },
+          {
+            id: 13,
+            name: "First Half Winner",
+            values: [
+              { value: "Home", odd: String(Math.round((match.odds[0] + 0.9) * 100) / 100) },
+              { value: "Draw", odd: "2.10" },
+              { value: "Away", odd: String(Math.round((match.odds[2] + 1.1) * 100) / 100) },
+            ],
+          },
+          {
+            id: 7,
+            name: "HT/FT Double",
+            values: ["Home", "Draw", "Away"].flatMap((ht, i) =>
+              ["Home", "Draw", "Away"].map((ft, j) => ({ value: `${ht}/${ft}`, odd: String(Math.round((match.odds[i] * match.odds[j] * (i === j ? 0.55 : 1.6)) * 100) / 100) })),
+            ),
+          },
           {
             id: 12,
             name: "Double Chance",

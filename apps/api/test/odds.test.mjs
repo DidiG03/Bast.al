@@ -73,7 +73,7 @@ test("the mock feed answers like API-Football", async () => {
   const upcoming = today.find((f) => f.status === "UPCOMING");
   const odds = await client.odds(upcoming.leagueId, upcoming.season, "2026-09-28", 8);
   const raw = odds.find((o) => String(o.fixture.id) === upcoming.externalId);
-  assert.deepEqual(parseMarkets(raw, upcoming.homeTeam, upcoming.awayTeam, 8).map((m) => m.key), ["match_winner", "double_chance", "goals_2_5", "btts"]);
+  assert.deepEqual(parseMarkets(raw, upcoming.homeTeam, upcoming.awayTeam, 8).map((m) => m.key), ["match_winner", "double_chance", "goals_2_5", "goals_1_5", "goals_3_5", "goals_0_5", "btts", "draw_no_bet", "h1_winner", "ht_ft"]);
 });
 
 const liveRaw = (overrides = {}) => ({
@@ -703,10 +703,11 @@ test("Super Admin's league pick decides which new matches are synced; listed one
     assert.ok(everything.length >= 6, "mock mode takes every made-up league until Super Admin picks");
 
     await sync.saveChoice({ leagues: [9002], countries: [] }); // Premier League only
-    assert.deepEqual(await run(), ["900004", "900005"]);
+    const premier = ["900004", "900005", "900009", "900010", "900028"];
+    assert.deepEqual(await run(), premier);
 
     listed.add("900006"); // Inter v Juventus is already on the board
-    assert.deepEqual(await run(), ["900004", "900005", "900006"], "a listed match from a league turned off keeps its prices fresh");
+    assert.deepEqual(await run(), [...premier, "900006"].sort(), "a listed match from a league turned off keeps its prices fresh");
 
     await sync.saveChoice({ leagues: [], countries: ["albania"] });
     assert.ok((await run()).includes("900003"), "a whole country is matched case-insensitively");

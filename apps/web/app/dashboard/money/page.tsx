@@ -1,8 +1,9 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { HelpTip } from "../../../components/help-tip";
 import { useI18n } from "../../../components/i18n-provider";
 import { LoadingSpinner, PageLoading } from "../../../components/loading-spinner";
@@ -10,13 +11,23 @@ import { useRealtime } from "../../../components/realtime-provider";
 import { useToast } from "../../../components/toaster";
 import { TopUpRequestButton } from "../../../components/top-up-request";
 import { apiFetch, type BalanceEntry, type MeResponse } from "../../../lib/api";
-import { formatMoney } from "../../../lib/format";
+import { formatMoney, formatStake } from "../../../lib/format";
 
 const PAGE = 30;
 type Filter = "all" | "topups" | "bets" | "casino";
 type Direction = "all" | "in" | "out";
 type Range = "all" | "today" | "week" | "month30" | "thisMonth" | "custom";
 type Summary = { count: number; in: number; out: number; net: number };
+/** Where the hide-balance choice is kept on this device. */
+const HIDE_BALANCE_KEY = "shtatat.money.hideBalance";
+
+/** "23,590.73 ALL" split for the card: the whole lek big, the cents and currency small. */
+function moneyParts(value: number): { whole: string; cents: string; currency: string } {
+  const text = formatMoney(value);
+  const match = /^(-?[\d,]+)(\.\d+)? (.+)$/.exec(text);
+  return match ? { whole: match[1], cents: match[2] ?? "", currency: match[3] } : { whole: text, cents: "", currency: "" };
+}
+
 /** How long the search waits after the last key before it asks. */
 const SEARCH_WAIT_MS = 350;
 
@@ -64,6 +75,27 @@ export default function MoneyPage() {
   const [query, setQuery] = useState("");
   const [summary, setSummary] = useState<Summary | null>(null);
   const [filtering, setFiltering] = useState(false);
+  /** Money in minus money out over the last 7 days, for the card's badge. */
+  const [week, setWeek] = useState<Summary | null>(null);
+  const [hidden, setHidden] = useState(false);
+  const history = useRef<HTMLElement>(null);
+  useEffect(() => {
+    try {
+      setHidden(window.localStorage.getItem(HIDE_BALANCE_KEY) === "1");
+    } catch {
+      // Storage can be blocked; the balance just shows.
+    }
+  }, []);
+  function toggleHidden() {
+    setHidden((was) => {
+      try {
+        window.localStorage.setItem(HIDE_BALANCE_KEY, was ? "0" : "1");
+      } catch {
+        // Not kept, but still hidden for this visit.
+      }
+      return !was;
+    });
+  }
   useEffect(() => {
     const timer = window.setTimeout(() => setQuery(search.trim()), SEARCH_WAIT_MS);
     return () => window.clearTimeout(timer);
@@ -89,13 +121,17 @@ export default function MoneyPage() {
       return;
     }
     const query = params();
-    const [page, totals] = await Promise.all([
+    const lastWeek = new URLSearchParams({ from: tiraneDay(6), to: tiraneDay() });
+    const [page, totals, weekTotals] = await Promise.all([
       apiFetch<BalanceEntry[]>(`/users/${profile.id}/balance/ledger?limit=${PAGE}${query.size > 0 ? `&${query}` : ""}`, token),
       query.size > 0 ? apiFetch<Summary>(`/users/${profile.id}/balance/ledger/summary?${query}`, token) : Promise.resolve(null),
+      // The badge is a nice-to-have: the page still loads without it.
+      apiFetch<Summary>(`/users/${profile.id}/balance/ledger/summary?${lastWeek}`, token).catch(() => null),
     ]);
     setMe(profile);
     setEntries(page);
     setSummary(totals);
+    setWeek(weekTotals);
     setHasMore(page.length === PAGE);
   }, [getToken, router, params]);
 
@@ -160,23 +196,23 @@ export default function MoneyPage() {
 
   return (
     <div className="stack money-page">
-      <div className="page-title-row">
-        <div>
-          <h1 style={{ margin: 0 }}>{t("My money")}</h1>
-          <p className="muted report-subtitle">{t("Every time money came into your balance or went out of it.")}</p>
-        </div>
-      </div>
+      <WalletCard
+        heading={
+          <div className="wallet-card-heading">
+            <h1>{t("My money")}</h1>
+            <p>{t("Every time money came into your balance or went out of it.")}</p>
+          </div>
+        }
+        balance={Number(me.balance)}
+        week={week}
+        hidden={hidden}
+        onToggleHidden={toggleHidden}
+        canTopUp={Boolean(me.parent)}
+        casinoOpen={Boolean(me.casinoOpen)}
+        onHistory={() => history.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+      />
 
-      <section className="player-hero money-hero">
-        <span className="player-hero-label">
-          {t("Your balance")}
-          <HelpTip text="The money you can bet with. Your Manager or Owner adds it. When you win, your winnings come back here." />
-        </span>
-        <strong className="player-hero-balance">{formatMoney(Number(me.balance))}</strong>
-        {me.parent ? <TopUpRequestButton className="money-topup" /> : null}
-      </section>
-
-      <section className="card stack">
+      <section className="card stack money-history" ref={history}>
         <div className="tree-header">
           <span>
             {t("History")}
@@ -298,30 +334,32 @@ export default function MoneyPage() {
                   const tone = entry.amount >= 0 ? " is-in" : entry.type === "BET_STAKE" ? " is-stake" : " is-out";
                   return (
                     <li key={entry.id} className={`money-row${pending || rejected ? " is-waiting" : ""}`}>
-                      <time className="money-time" dateTime={entry.createdAt}>
-                        {date(entry.createdAt, TIME)}
-                      </time>
                       <span className={`money-icon${tone}`} aria-hidden="true">
-                        {icon}
+                        <WalletIcon name={icon} />
                       </span>
                       <span className="money-row-text">
                         <strong>{title}</strong>
                         <span className="muted">{ts(ledgerText(entry.reason))}{entry.betId ? ` · ${t("Ref {id}", { id: entry.betId.slice(-8) })}` : ""}</span>
                         {pending || rejected ? <span className="muted">{pending ? t("Waiting for approval") : t("Rejected, no money moved")}</span> : null}
                       </span>
-                      <strong className={`money-amount${pending || rejected ? " is-no-effect" : tone}`}>
-                        {pending || rejected ? (
-                          <s>
-                            {entry.amount >= 0 ? "+" : "−"}
-                            {formatMoney(Math.abs(entry.amount))}
-                          </s>
-                        ) : (
-                          <>
-                            {entry.amount >= 0 ? "+" : "−"}
-                            {formatMoney(Math.abs(entry.amount))}
-                          </>
-                        )}
-                      </strong>
+                      <span className="money-row-side">
+                        <strong className={`money-amount${pending || rejected ? " is-no-effect" : tone}`}>
+                          {pending || rejected ? (
+                            <s>
+                              {entry.amount >= 0 ? "+" : "−"}
+                              {formatMoney(Math.abs(entry.amount))}
+                            </s>
+                          ) : (
+                            <>
+                              {entry.amount >= 0 ? "+" : "−"}
+                              {formatMoney(Math.abs(entry.amount))}
+                            </>
+                          )}
+                        </strong>
+                        <time className="money-time" dateTime={entry.createdAt}>
+                          {date(entry.createdAt, TIME)}
+                        </time>
+                      </span>
                       {entry.type === "CASINO" && CASINO_DAY.test(entry.id) ? <CasinoRounds userId={me.id} lineId={entry.id} lineAmount={entry.amount} /> : null}
                     </li>
                   );
@@ -403,26 +441,200 @@ function ledgerText(reason: string): string {
   return old ? `Bet voided: ${old[1]}. Stake returned` : reason;
 }
 
-function describe(entry: BalanceEntry, t: (text: string, vars?: Record<string, string | number>) => string): { icon: string; title: string } {
+type IconName = "eye" | "eye-off" | "topup" | "bet" | "casino" | "history" | "chevron" | "in" | "out" | "ticket" | "trophy" | "void" | "undo" | "edit";
+
+function describe(entry: BalanceEntry, t: (text: string, vars?: Record<string, string | number>) => string): { icon: IconName; title: string } {
   const who = entry.counterparty ?? "";
   switch (entry.type) {
     case "DELEGATION":
-      return entry.amount >= 0 ? { icon: "💵", title: t("Top-up from {name}", { name: who }) } : { icon: "💵", title: t("Sent to {name}", { name: who }) };
+      return entry.amount >= 0 ? { icon: "in", title: t("Top-up from {name}", { name: who }) } : { icon: "out", title: t("Sent to {name}", { name: who }) };
     case "RECLAIM":
-      return entry.amount >= 0 ? { icon: "↩", title: t("Returned by {name}", { name: who }) } : { icon: "↩", title: t("Taken back by {name}", { name: who }) };
+      return entry.amount >= 0 ? { icon: "in", title: t("Returned by {name}", { name: who }) } : { icon: "out", title: t("Taken back by {name}", { name: who }) };
     case "BET_STAKE":
-      return entry.amount >= 0 ? { icon: "↺", title: t("Bet money returned") } : { icon: "🎟", title: t("Bet placed") };
+      return entry.amount >= 0 ? { icon: "undo", title: t("Bet money returned") } : { icon: "ticket", title: t("Bet placed") };
     case "BET_SETTLEMENT":
       // A void (refunded or winnings taken back) and a void undone have their own names; older voids said "refunded".
-      if (/^Bet (voided|refunded):/.test(entry.reason)) return { icon: "⊘", title: t("Bet voided") };
-      if (/^Bet reinstated:/.test(entry.reason)) return { icon: "↺", title: entry.amount < 0 ? t("Bet reinstated, stake taken back") : t("Bet reinstated") };
-      return entry.amount >= 0 ? { icon: "🏆", title: t("Money from a bet") } : { icon: "↺", title: t("Bet corrected") };
+      if (/^Bet (voided|refunded):/.test(entry.reason)) return { icon: "void", title: t("Bet voided") };
+      if (/^Bet reinstated:/.test(entry.reason)) return { icon: "undo", title: entry.amount < 0 ? t("Bet reinstated, stake taken back") : t("Bet reinstated") };
+      return entry.amount >= 0 ? { icon: "trophy", title: t("Money from a bet") } : { icon: "undo", title: t("Bet corrected") };
     case "CASINO":
-      return { icon: "🎰", title: t(entry.reason.split(":")[0] || "Casino") };
+      return { icon: "casino", title: t(entry.reason.split(":")[0] || "Casino") };
     case "BET_REFUSED":
       // A live slip refused during its wait: no money moved; the line says why.
-      return { icon: "⊘", title: t("Live bet refused, stake not taken") };
+      return { icon: "void", title: t("Live bet refused, stake not taken") };
     default:
-      return { icon: "✎", title: t("Correction") };
+      return { icon: "edit", title: t("Correction") };
   }
+}
+
+/** The balance card: the balance, how it moved this week, and the four things a Player does with it. */
+function WalletCard({
+  heading,
+  balance,
+  week,
+  hidden,
+  onToggleHidden,
+  canTopUp,
+  casinoOpen,
+  onHistory,
+}: {
+  heading: ReactNode;
+  balance: number;
+  week: Summary | null;
+  hidden: boolean;
+  onToggleHidden: () => void;
+  canTopUp: boolean;
+  casinoOpen: boolean;
+  onHistory: () => void;
+}) {
+  const { t } = useI18n();
+  const parts = moneyParts(balance);
+  const net = week ? Number(week.net) : 0;
+  // A percentage of what the balance was a week ago; an amount when it started at nothing.
+  const start = balance - net;
+  const change = !week ? null : start > 0 ? `${Math.round((Math.abs(net) / start) * 100)}%` : formatStake(Math.abs(net));
+  const trend = net > 0 ? "up" : net < 0 ? "down" : "flat";
+
+  return (
+    <section className="wallet-card">
+      {heading}
+      <div className="wallet-card-inner" role="group" aria-label={t("Your balance")}>
+        <span className="wallet-card-label">
+          {t("Your balance")}
+          <HelpTip text="The money you can bet with. Your Manager or Owner adds it. When you win, your winnings come back here." />
+        </span>
+        <div className="wallet-card-amount">
+          <strong aria-live="polite">
+            {hidden ? (
+              <span aria-label={t("Balance hidden")}>••••••</span>
+            ) : (
+              <>
+                {parts.whole}
+                <small>
+                  {parts.cents} {parts.currency}
+                </small>
+              </>
+            )}
+          </strong>
+          <button type="button" className="wallet-card-eye" onClick={onToggleHidden} aria-pressed={hidden} aria-label={hidden ? t("Show balance") : t("Hide balance")}>
+            <WalletIcon name={hidden ? "eye-off" : "eye"} />
+          </button>
+        </div>
+        {change !== null && !hidden ? (
+          <div className="wallet-card-trend">
+            <span className={`wallet-card-badge is-${trend}`}>
+              {trend === "up" ? "↑ " : trend === "down" ? "↓ " : ""}
+              {change}
+            </span>
+            <span>{t("Last 7 days")}</span>
+          </div>
+        ) : null}
+        <div className="wallet-card-actions">
+          {canTopUp ? (
+            <TopUpRequestButton className="wallet-card-action">
+              <span className="wallet-card-icon" aria-hidden="true">
+                <WalletIcon name="topup" />
+              </span>
+              <span>{t("Top up")}</span>
+            </TopUpRequestButton>
+          ) : null}
+          <Link href="/dashboard/bet" className="wallet-card-action">
+            <span className="wallet-card-icon" aria-hidden="true">
+              <WalletIcon name="bet" />
+            </span>
+            <span>{t("Bet")}</span>
+          </Link>
+          {casinoOpen ? (
+            <Link href="/dashboard/casino" className="wallet-card-action">
+              <span className="wallet-card-icon" aria-hidden="true">
+                <WalletIcon name="casino" />
+              </span>
+              <span>{t("Casino")}</span>
+            </Link>
+          ) : null}
+          <button type="button" className="wallet-card-action" onClick={onHistory}>
+            <span className="wallet-card-icon" aria-hidden="true">
+              <WalletIcon name="history" />
+            </span>
+            <span>{t("History")}</span>
+          </button>
+        </div>
+      </div>
+      <button type="button" className="wallet-card-notch" onClick={onHistory} aria-label={t("Go to your history")}>
+        {/* One smooth bump, the block's own colour, so the tab flows out of its edge. */}
+        <svg className="wallet-card-notch-shape" viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 0H120C106 0 99 3 94 11C87 24 78 30 60 30C42 30 33 24 26 11C21 3 14 0 0 0Z" />
+        </svg>
+        <WalletIcon name="chevron" />
+      </button>
+    </section>
+  );
+}
+
+/** The card's line icons, drawn in the text colour. */
+function WalletIcon({ name }: { name: IconName }) {
+  const paths: Record<IconName, ReactNode> = {
+    eye: (
+      <>
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+      </>
+    ),
+    "eye-off": (
+      <>
+        <path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.6 3.5M6.3 6.3C3.6 8 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.7-1.8" />
+        <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />
+      </>
+    ),
+    topup: <path d="M17 7 7 17M7 9v8h8" />,
+    bet: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="m12 7 4 3-1.5 4.5h-5L8 10l4-3ZM12 3v4M21 10.5 16 10M18 19l-3.5-4.5M6 19l3.5-4.5M3 10.5 8 10" />
+      </>
+    ),
+    casino: (
+      <>
+        <rect x="4" y="4" width="16" height="16" rx="3" />
+        <circle cx="9" cy="9" r="1.2" />
+        <circle cx="15" cy="15" r="1.2" />
+        <circle cx="15" cy="9" r="1.2" />
+        <circle cx="9" cy="15" r="1.2" />
+      </>
+    ),
+    history: (
+      <>
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+        <path d="M3 3v5h5M12 7v5l3 2" />
+      </>
+    ),
+    chevron: <path d="m6 9 6 6 6-6" />,
+    in: <path d="M17 7 7 17M7 9v8h8" />,
+    out: <path d="M7 17 17 7M9 7h8v8" />,
+    ticket: (
+      <>
+        <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5Z" />
+        <path d="M14 5v2M14 11v2M14 17v2" />
+      </>
+    ),
+    trophy: (
+      <>
+        <path d="M8 4h8v5a4 4 0 0 1-8 0Z" />
+        <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4" />
+      </>
+    ),
+    void: (
+      <>
+        <circle cx="12" cy="12" r="8" />
+        <path d="m6.5 6.5 11 11" />
+      </>
+    ),
+    undo: <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />,
+    edit: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z M13.5 6.5l4 4" />,
+  };
+  return (
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      {paths[name]}
+    </svg>
+  );
 }

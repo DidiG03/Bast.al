@@ -1695,7 +1695,7 @@ const MatchCard = memo(function MatchCard({
   };
 
   return (
-    <article id={`match-${event.id}`} className={`bm-match${playing ? " is-live" : ""}${over ? " is-over" : ""}${focused ? " is-focused" : ""}${expanded ? " is-expanded" : ""}${page ? " is-page" : ""}`}>
+    <article id={`match-${event.id}`} className={`bm-match${playing ? " is-live" : ""}${over ? " is-over" : ""}${focused ? " is-focused" : ""}${expanded ? " is-expanded" : ""}${page ? " is-page" : " is-vs"}${event.awayTeam ? "" : " is-solo"}`}>
       <div className="bm-row">
         <button type="button" className={`match-star${starred ? " is-starred" : ""}`} onClick={() => onStar(event.id)} aria-pressed={starred} aria-label={starred ? t("Remove {match} from favourites", { match: event.name }) : t("Add {match} to favourites", { match: event.name })}>
           <svg viewBox="0 0 24 24" aria-hidden="true">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import { useCallback, useEffect, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { apiFetch } from "../lib/api";
 import { formatMoney } from "../lib/format";
 import { useI18n } from "./i18n-provider";
@@ -43,7 +43,7 @@ export function useTopUpRequest() {
 }
 
 /** "Ask for a top-up" opens a modal: optional amount, then Send or Cancel. */
-export function TopUpRequestButton({ className = "secondary" }: { className?: string }) {
+export function TopUpRequestButton({ className = "secondary", children }: { className?: string; children?: ReactNode }) {
   const { t } = useI18n();
   const { request, busy } = useTopUpRequest();
   const [open, setOpen] = useState(false);
@@ -62,8 +62,8 @@ export function TopUpRequestButton({ className = "secondary" }: { className?: st
 
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)}>
-        {t("Ask for a top-up")}
+      <button type="button" className={className} onClick={() => setOpen(true)} aria-label={children ? t("Ask for a top-up") : undefined}>
+        {children ?? t("Ask for a top-up")}
       </button>
       {open ? <TopUpRequestModal amount={amount} setAmount={setAmount} inputRef={input} busy={busy} onClose={close} onSend={() => {
         const value = Number(amount);

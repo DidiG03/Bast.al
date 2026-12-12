@@ -3,7 +3,7 @@
 import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, Suspense, memo, useCallback, useId, useEffect, useMemo, useRef, useState } from "react";
 import { BetLegs } from "../../../components/bet-legs";
 import { LineFamily, MarketHead, bundleLines, marketKind, resultHeads, visibleCountry } from "../../../components/line-market";
 import { MatchCentre, MatchStatsPanel } from "../../../components/match-centre";
@@ -25,6 +25,7 @@ import { useIdempotencyKey } from "../../../lib/use-idempotency-key";
 import { useI18n, type I18n } from "../../../components/i18n-provider";
 import { msg } from "../../../lib/i18n/core";
 import { HelpTip } from "../../../components/help-tip";
+import { BetSectionsMenu } from "../../../components/bet-sections-menu";
 import { useConfirm } from "../../../components/confirm-dialog";
 import { showBalance, showPending } from "../../../components/balance-chip";
 import { useTopUpRequest } from "../../../components/top-up-request";
@@ -1064,6 +1065,12 @@ function BetPage() {
       </div>
     );
 
+  const betSections: Array<[Tab, string]> = [
+    ["matches", t("Matches")],
+    ["open", t("Open bets")],
+    ["settled", t("Settled")],
+  ];
+
   return (
     <div className="stack bet-page">
       {/* The balance is already in the top bar, so the header stays one line. */}
@@ -1074,21 +1081,73 @@ function BetPage() {
         </h1>
         {/* A match's own page is about that match: no section tabs or sports there, just the way back. */}
         {eventParam ? null : <nav className="tabs-nav bet-tabs" aria-label={t("Betting sections")}>
-          {(
-            [
-              ["matches", t("Matches")],
-              ["open", t("Open bets")],
-              ["settled", t("Settled")],
-            ] as Array<[Tab, string]>
-          ).map(([key, label]) => (
+          {betSections.map(([key, label]) => (
             <button key={key} type="button" className={`tab-button ${tab === key ? "is-active" : ""}`} onClick={() => setTab(key)} aria-current={tab === key ? "page" : undefined}>
               {label}
             </button>
           ))}
         </nav>}
+        {/* Phones: the same three sections behind a ⋮ menu at the end of the header. */}
+        {eventParam ? null : <BetSectionsMenu sections={betSections} current={tab} onChoose={setTab} label={t("Betting sections")} />}
       </div>
 
       {tab === "matches" ? <LiveDelayNotice /> : null}
+
+      {/* The search, league and country filters first, above the sports. */}
+      {tab === "matches" && !eventParam && sport !== "greyhounds" ? (
+      <div className="bet-filters">
+        <div className="bet-filters-row">
+          <input type="search" autoComplete="off" placeholder={t("Search teams or leagues")} value={search} onChange={(e) => filter(() => setSearch(e.target.value))} aria-label={t("Search matches")} />
+          {search.trim() ? (
+            // The search is a filter like the others: shown as one, with a way to clear it, so a list with matches
+            // missing never looks like the whole day.
+            <button type="button" className="secondary is-small bet-search-badge" onClick={() => filter(() => setSearch(""))} aria-label={t("Clear the search")}>
+              {t("Filtered: “{text}”", { text: search.trim() })} ✕
+            </button>
+          ) : null}
+          {leagues.length > 1 ? (
+            <label className={`bet-league-filter${league ? " is-active" : ""}`} title={league || t("All leagues")}>
+              <svg className="bet-league-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                <path d="M4 22h16" />
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+              </svg>
+              <select className="bet-league-select" value={league} onChange={(e) => filter(() => setLeague(e.target.value))} aria-label={t("League")}>
+                <option value="">{t("All leagues")}</option>
+                {leagueGroups.top.length > 0 ? (
+                  <>
+                    <optgroup label={t("Top leagues")}>
+                      {leagueGroups.top.map((name) => (
+                        <option key={name} value={name}>
+                          {tl(name)}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label={t("Other leagues")}>
+                      {leagueGroups.rest.map((name) => (
+                        <option key={name} value={name}>
+                          {tl(name)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </>
+                ) : (
+                  leagueGroups.rest.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </label>
+          ) : null}
+          {countryOptions.length > 1 ? <CountryFilter options={countryOptions} selected={countries} onChange={(next) => filter(() => setCountries(next))} /> : null}
+        </div>
+      </div>
+      ) : null}
 
       {tab === "matches" && !eventParam ? (
         <div className={`sport-switch-wrap${sportEdges.start ? " has-more-start" : ""}${sportEdges.end ? " has-more-end" : ""}`}>
@@ -1167,60 +1226,8 @@ function BetPage() {
       ) : tab === "matches" ? (
         <div className="bet-layout">
           <div className={`stack bet-matches${focused ? " is-jumping" : ""}${expanded.size > 0 ? " is-reading" : ""}`}>
-            {/* On a computer the search, league and country filters and the day chips share one line; on a phone, two. */}
+            {/* The day chips (the search and filters sit above the sports). */}
             <div className="bet-filter-bar">
-            <div className="bet-filters">
-              <div className="bet-filters-row">
-                <input type="search" autoComplete="off" placeholder={t("Search teams or leagues")} value={search} onChange={(e) => filter(() => setSearch(e.target.value))} aria-label={t("Search matches")} />
-                {search.trim() ? (
-                  // The search is a filter like the others: shown as one, with a way to clear it, so a list with matches
-                  // missing never looks like the whole day.
-                  <button type="button" className="secondary is-small bet-search-badge" onClick={() => filter(() => setSearch(""))} aria-label={t("Clear the search")}>
-                    {t("Filtered: “{text}”", { text: search.trim() })} ✕
-                  </button>
-                ) : null}
-                {leagues.length > 1 ? (
-                  <label className={`bet-league-filter${league ? " is-active" : ""}`} title={league || t("All leagues")}>
-                    <svg className="bet-league-icon" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-                      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-                      <path d="M4 22h16" />
-                      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-                      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-                      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-                    </svg>
-                    <select className="bet-league-select" value={league} onChange={(e) => filter(() => setLeague(e.target.value))} aria-label={t("League")}>
-                      <option value="">{t("All leagues")}</option>
-                      {leagueGroups.top.length > 0 ? (
-                        <>
-                          <optgroup label={t("Top leagues")}>
-                            {leagueGroups.top.map((name) => (
-                              <option key={name} value={name}>
-                                {tl(name)}
-                              </option>
-                            ))}
-                          </optgroup>
-                          <optgroup label={t("Other leagues")}>
-                            {leagueGroups.rest.map((name) => (
-                              <option key={name} value={name}>
-                                {tl(name)}
-                              </option>
-                            ))}
-                          </optgroup>
-                        </>
-                      ) : (
-                        leagueGroups.rest.map((name) => (
-                          <option key={name} value={name}>
-                            {name}
-                          </option>
-                        ))
-                      )}
-                    </select>
-                  </label>
-                ) : null}
-                {countryOptions.length > 1 ? <CountryFilter options={countryOptions} selected={countries} onChange={(next) => filter(() => setCountries(next))} /> : null}
-              </div>
-            </div>
             {allGroups.length > 1 || favourites.size > 0 || favouritesOnly ? (
                 <div className="bet-chips bet-day-chips" role="group" aria-label={t("Day")}>
                   <button
@@ -1311,9 +1318,14 @@ function BetPage() {
                           </span>
                           <span className="bm-league-count">{group.events.length}</span>
                         </h3>
-                        {group.events.map((event) => (
+                        {group.events.map((event, index) => {
+                          const above = index > 0 ? group.events[index - 1] : null;
+                          // Two matches of a league one above the other are drawn joined (BetCardJoint).
+                          const joinAbove = above && above.awayTeam && event.awayTeam ? (above.live && !finishedNow(above) ? "live" : "plain") : undefined;
+                          return (
                           <MatchCard
                             key={event.id}
+                            joinAbove={joinAbove}
                             event={event}
                             selected={selected}
                             onPick={toggle}
@@ -1330,7 +1342,8 @@ function BetPage() {
                             suggestion={suggestions.get(event.id)}
                             onGoTo={goToMatch}
                           />
-                        ))}
+                          );
+                        })}
                       </div>
                     ))}
                   </section>
@@ -1476,6 +1489,75 @@ function MatchPage({ event, loaded, loading, onBack, card }: { event: OddsEvent 
   );
 }
 
+/** Joint geometry, in px: the dip's width at the top, its depth, how far the slopes run, and the gap between the cards
+ * (the same as the league's row-gap in globals.css). */
+const JOINT_W = 176;
+const JOINT_DIP = 14;
+const JOINT_SLOPE = 34;
+const JOINT_GAP = 10;
+/** Straight run on either side of the dip, so the joint's ends lie exactly on the cards' own edges. */
+const JOINT_RUN = 16;
+
+/**
+ * Where two matches of a league sit one above the other, the upper card's bottom dips down in the middle and the lower
+ * card's top dips in under it, like two pieces that fit together. One line runs down the middle of the gap; the gap is
+ * that line drawn as thick as the gap, over the two cards' borders drawn two pixels thicker, so the gap stays the same
+ * width all along the curve and both borders run exactly beside it. Placed in the lower card, y = 0 at its top edge.
+ */
+function BetCardJoint({ liveAbove, liveBelow }: { liveAbove: boolean; liveBelow: boolean }) {
+  const w = JOINT_W;
+  const d = JOINT_DIP;
+  const g = JOINT_GAP;
+  const k = JOINT_SLOPE;
+  const run = JOINT_RUN;
+  const mid = -g / 2;
+  const left = -w / 2 - run;
+  const right = w / 2 + run;
+  // From a little inside the upper card (Safari can place the joint a third of a pixel off the card's own border, which
+  // then peeked out along the top) to just under the dip's lower border.
+  const top = -g - 4;
+  const height = d + 3 - top;
+  // The middle of the gap: level, a smooth slope down, the bottom of the dip, a slope back up, level again.
+  const line =
+    `M${left - 4},${mid} L${-w / 2},${mid} ` +
+    `C${-w / 2 + k * 0.55},${mid} ${-w / 2 + k * 0.45},${mid + d} ${-w / 2 + k},${mid + d} ` +
+    `L${w / 2 - k},${mid + d} ` +
+    `C${w / 2 - k * 0.45},${mid + d} ${w / 2 - k * 0.55},${mid} ${w / 2},${mid} L${right + 4},${mid}`;
+  // Above the line is the upper card, below it the lower one: each border is kept to its own side.
+  const above = `${line} L${right + 4},${top - 4} L${left - 4},${top - 4} Z`;
+  const below = `${line} L${right + 4},${top + height + 4} L${left - 4},${top + height + 4} Z`;
+  const edge = (live: boolean) => (live ? "color-mix(in srgb, var(--accent) 55%, transparent)" : "var(--hairline, var(--border))");
+  const id = useId().replace(/:/g, "");
+  // The level ends fade into the cards' own edges, so a third-of-a-pixel difference where they meet doesn't show as a step.
+  const fade = `linear-gradient(90deg, transparent, #000 ${run - 2}px, #000 calc(100% - ${run - 2}px), transparent)`;
+  return (
+    <svg
+      className="bm-joint"
+      viewBox={`${left} ${top} ${right - left} ${height}`}
+      width={right - left}
+      height={height}
+      aria-hidden="true"
+      focusable="false"
+      // Placed here as well as in globals.css, so a late stylesheet never leaves it drawn loose. The card's own top
+      // border is 1 px above its padding box, where absolute positions start.
+      style={{ position: "absolute", top: top - 1, left: "50%", marginLeft: left, overflow: "hidden", pointerEvents: "none", zIndex: 2, WebkitMaskImage: fade, maskImage: fade }}
+    >
+      <defs>
+        <clipPath id={`${id}a`}>
+          <path d={above} />
+        </clipPath>
+        <clipPath id={`${id}b`}>
+          <path d={below} />
+        </clipPath>
+      </defs>
+      <rect x={left} y={top} width={right - left} height={height} style={{ fill: "var(--joint-card, var(--surface-2))" }} />
+      <path d={line} fill="none" strokeWidth={g + 2} clipPath={`url(#${id}a)`} style={{ stroke: edge(liveAbove) }} />
+      <path d={line} fill="none" strokeWidth={g + 2} clipPath={`url(#${id}b)`} style={{ stroke: edge(liveBelow) }} />
+      <path d={line} fill="none" strokeWidth={g} style={{ stroke: "var(--bg)" }} />
+    </svg>
+  );
+}
+
 const MatchCard = memo(function MatchCard({
   event,
   selected,
@@ -1493,6 +1575,7 @@ const MatchCard = memo(function MatchCard({
   suggestion,
   onGoTo,
   page = false,
+  joinAbove,
 }: {
   event: OddsEvent;
   selected: Set<string>;
@@ -1516,6 +1599,8 @@ const MatchCard = memo(function MatchCard({
   onGoTo: (eventId: string) => void;
   /** On the match's own page: every market showing, no button to open or close them. */
   page?: boolean;
+  /** The match above it in the same league, when both have two teams: the two cards are drawn joined ("live" if that one is in play). */
+  joinAbove?: "live" | "plain";
 }) {
   const i18n = useI18n();
   const { t, tn, ts, date } = i18n;
@@ -1695,7 +1780,8 @@ const MatchCard = memo(function MatchCard({
   };
 
   return (
-    <article id={`match-${event.id}`} className={`bm-match${playing ? " is-live" : ""}${over ? " is-over" : ""}${focused ? " is-focused" : ""}${expanded ? " is-expanded" : ""}${page ? " is-page" : " is-vs"}${event.awayTeam ? "" : " is-solo"}`}>
+    <article id={`match-${event.id}`} className={`bm-match${playing ? " is-live" : ""}${over ? " is-over" : ""}${focused ? " is-focused" : ""}${expanded ? " is-expanded" : ""}${page ? " is-page" : " is-vs"}${event.awayTeam ? "" : " is-solo"}${joinAbove ? " is-joined" : ""}`}>
+      {joinAbove && !page ? <BetCardJoint liveAbove={joinAbove === "live"} liveBelow={playing} /> : null}
       <div className="bm-row">
         <button type="button" className={`match-star${starred ? " is-starred" : ""}`} onClick={() => onStar(event.id)} aria-pressed={starred} aria-label={starred ? t("Remove {match} from favourites", { match: event.name }) : t("Add {match} to favourites", { match: event.name })}>
           <svg viewBox="0 0 24 24" aria-hidden="true">

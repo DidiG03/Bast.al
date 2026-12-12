@@ -67,7 +67,8 @@ test("setup", async () => {
   bora = await user("PLAYER", owner.id);
   const event = await prisma.event.create({ data: { name: "Tirana v Partizani", league: "Superiore", startsAt: W1, status: "COMPLETED", resultHome: 1, resultAway: 0 } });
   const market = await prisma.market.create({ data: { eventId: event.id, key: "match_winner", name: "Match winner" } });
-  selection = await prisma.selection.create({ data: { marketId: market.id, key: "home", name: "Tirana", feedOdds: 2 } });
+  // Graded as the 1–0 result says: settling a bet as won is refused for a pick that hasn't won.
+  selection = await prisma.selection.create({ data: { marketId: market.id, key: "home", name: "Tirana", feedOdds: 2, result: "WON" } });
 });
 
 /** A bet as bet placement records it, with the team snapshot. */
@@ -143,6 +144,8 @@ test("a correction that takes the balance below zero warns the Manager and Owner
   await prisma.balanceTransaction.deleteMany({});
   await prisma.bet.deleteMany({});
   await prisma.event.update({ where: { id: (await prisma.event.findFirstOrThrow()).id }, data: { resultHome: 1, resultAway: 0 } });
+  // The 0–1 correction graded the home pick as lost: back to won, as the restored 1–0 says.
+  await prisma.selection.update({ where: { id: selection.id }, data: { result: "WON" } });
 });
 
 /** One journal row, as settling a bet writes it, on a chosen day. */

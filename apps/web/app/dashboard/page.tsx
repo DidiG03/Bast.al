@@ -854,25 +854,43 @@ async function PlayerHome({ me, token }: { me: MeResponse; token: string }) {
           {t("My bets")}
           <HelpTip text="Your bets. “Open” means the match is not finished yet. “Settled” means it is finished: you won, lost, or got your money back." />
         </h2>
-        <div className="player-quick-links">
-          <Link href="/dashboard/bet?tab=open" className="card player-quick-link">
-            <strong>{t("Open")}</strong>
-            <span className="player-quick-number">{bets ? tn(bets.open.count, "{count} bet", "{count} bets") : "–"}</span>
-            <span className="muted">{bets && bets.open.count > 0 ? t("{amount} on matches not finished yet", { amount: formatMoney(bets.open.staked) }) : t("Bets still in play")}</span>
+        {/* One panel, two halves: an icon tile, the label and a chevron on top, then the figure and a line under it. */}
+        <div className="player-bets-panel">
+          <Link href="/dashboard/bet?tab=open" className="player-bets-stat">
+            <span className="player-bets-top">
+              <span className="player-bets-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z" />
+                  <path d="M14 5v12" strokeDasharray="2 2.5" />
+                </svg>
+              </span>
+              <span className="player-bets-label">{t("Open")}</span>
+              <svg className="player-bets-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+            </span>
+            <span className="player-bets-value">{bets ? tn(bets.open.count, "{count} bet", "{count} bets") : "–"}</span>
+            <span className="player-bets-sub">{bets && bets.open.count > 0 ? t("{amount} on matches not finished yet", { amount: formatMoney(bets.open.staked) }) : t("Bets still in play")}</span>
           </Link>
-          <Link href="/dashboard/bet?tab=settled" className="card player-quick-link">
-            <strong>{t("Last 7 days")}</strong>
+          <Link href="/dashboard/bet?tab=settled" className="player-bets-stat">
+            <span className="player-bets-top">
+              <span className="player-bets-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 19h16M7 15v-3M12 15V8M17 15v-5" />
+                </svg>
+              </span>
+              <span className="player-bets-label">{t("Last 7 days")}</span>
+              <svg className="player-bets-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+            </span>
             {week && week.count > 0 ? (
               <>
-                <span className={`player-quick-number ${weekNet >= 0 ? "is-positive" : "is-negative"}`}>
-                  {weekNet >= 0 ? t("You won {amount}", { amount: `+${formatMoney(weekNet)}` }) : t("You lost {amount}", { amount: `−${formatMoney(-weekNet)}` })}
+                <span className={`player-bets-value ${weekNet >= 0 ? "is-positive" : "is-negative"}`}>
+                  {weekNet >= 0 ? `+${formatMoney(weekNet)}` : `−${formatMoney(-weekNet)}`}
                 </span>
-                <span className="muted">{tn(week.count, "{count} finished bet, {amount} bet", "{count} finished bets, {amount} bet", { amount: formatMoney(week.staked) })}</span>
+                <span className="player-bets-sub">{tn(week.count, "{count} finished bet, {amount} bet", "{count} finished bets, {amount} bet", { amount: formatMoney(week.staked) })}</span>
               </>
             ) : (
               <>
-                <span className="player-quick-number">–</span>
-                <span className="muted">{t("No finished bets this week")}</span>
+                <span className="player-bets-value">{tn(0, "{count} bet", "{count} bets")}</span>
+                <span className="player-bets-sub">{t("No finished bets this week")}</span>
               </>
             )}
           </Link>

@@ -39,6 +39,7 @@ export const betting: Record<string, string> = {
   "Settles on the official match stats after 90 minutes. Every yellow and red card counts as 1.": "Mbyllet sipas statistikave zyrtare pas 90 minutave. Çdo karton i verdhë dhe i kuq llogaritet 1.",
   "Settles on the official match stats after 90 minutes.": "Mbyllet sipas statistikave zyrtare pas 90 minutave.",
   "Fewer markets": "Më pak tregje",
+  "More markets": "Më shumë tregje",
   "Half-time": "Pushim",
   "This match has finished. Bets on it are settled in a few minutes.": "Kjo ndeshje përfundoi. Bastet mbi të mbyllen për pak minuta.",
   "Break before extra time": "Pushim para shtesës",

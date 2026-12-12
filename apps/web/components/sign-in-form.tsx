@@ -16,6 +16,27 @@ const PALETTE = {
   dark: { text: "#ededef", muted: "#8e8e96", surface: "#19191c", input: "#19191c", onPrimary: "#0b0b0c", danger: "#ef7373" },
 };
 
+/** Sent back here this many times within BOUNCE_WINDOW_MS with somewhere to go on to: a loop, not a sign-in. */
+const BOUNCES_FOR_LOOP = 2;
+const BOUNCE_WINDOW_MS = 60_000;
+const BOUNCE_KEY = "sign-in-bounces";
+
+/** Counts arrivals here that carry a page to go back to (`redirect_url`); true once they look like a loop. */
+function bouncedBack(params: URLSearchParams): boolean {
+  if (!params.has("redirect_url")) return false;
+  try {
+    const now = Date.now();
+    const seen = (JSON.parse(window.sessionStorage.getItem(BOUNCE_KEY) ?? "[]") as number[]).filter((at) => now - at < BOUNCE_WINDOW_MS);
+    seen.push(now);
+    window.sessionStorage.setItem(BOUNCE_KEY, JSON.stringify(seen));
+    if (seen.length < BOUNCES_FOR_LOOP) return false;
+    window.sessionStorage.removeItem(BOUNCE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function SignInForm() {
   const { theme } = useTheme();
   const { t } = useI18n();
@@ -28,7 +49,14 @@ export function SignInForm() {
   const [expired] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("session") === "expired");
   // Sent here by Sign out before Clerk had finished (UserMenu, `?signed-out=1`): the session is ended here, and the
   // form isn't drawn meanwhile, or Clerk would take the still-open session straight back to the dashboard.
-  const [pending, setPending] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("signed-out"));
+  // Also when the server refused the session this browser holds (`?session=expired`), or when this page keeps being
+  // sent back here while Clerk says signed in (a loop: Clerk sends the Player on, the server sends them back): the
+  // session is ended here and the form drawn, never left on its placeholders.
+  const [pending, setPending] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.has("signed-out") || params.get("session") === "expired" || bouncedBack(params);
+  });
   useEffect(() => {
     // Taken off the address, so a reload after signing in again doesn't end that new session.
     if (pending || expired) window.history.replaceState(null, "", window.location.pathname);
@@ -54,7 +82,7 @@ export function SignInForm() {
     return () => window.clearTimeout(timer);
   }, [isLoaded, isSignedIn, pending]);
 
-  if (pending && isLoaded && isSignedIn) return <p className="muted sign-in-note">{t("Signing out…")}</p>;
+  if (pending && isLoaded && isSignedIn) return <p className="muted sign-in-note">{expired ? t("Your session ended. Sign in again to carry on.") : t("Signing out…")}</p>;
   // Already signed in: Clerk's form has nothing to ask and draws nothing, which left this page empty when its move on
   // to the dashboard didn't go through. A full page load (not the router) renews the session cookie on the way.
   if (isLoaded && isSignedIn && stuck) {

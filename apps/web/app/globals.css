@@ -4329,7 +4329,7 @@ button.odds-selection:hover,
   gap: 0.75rem;
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 1280px) {
   .risk-events {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
@@ -4415,7 +4415,7 @@ button.odds-selection:hover,
   gap: 0.75rem;
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 1280px) {
   .settle-events {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -6401,7 +6401,7 @@ button.is-blocked {
   padding: 0;
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 1280px) {
   .role-player .bet-tabs {
     max-width: 34rem;
   }
@@ -22882,7 +22882,7 @@ button.candy-chip:disabled {
 }
 
 /* Full-screen / large cabinets: give the wide mark a bit more room without dominating the stage. */
-@media (min-width: 1100px) {
+@media (min-width: 1280px) {
   .slot-cabinet.is-book.is-reef.is-full .reef-marquee {
     height: clamp(4.5rem, 6.5vh, 6.25rem);
     min-height: 4.5rem;
@@ -27605,4 +27605,496 @@ button.reef-bar-field:disabled {
 .role-player .bet-page .bm-match.is-vs:not(.is-solo) button.bm-more {
   border-width: 0.5px;
   border-color: var(--hairline-strong, var(--border));
+}
+
+/* Wide screens: a card per row, everything on one line — time, home crest and name, the score, away, then the prices.
+   (As a grid of upright cards, a league with one or two matches left most of the width empty.) */
+@media (min-width: 1280px) {
+  .role-player .bet-page .bm-league:has(> .bm-match.is-vs) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+
+  .role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-row,
+  .role-player .bet-page .bm-match.is-vs:not(.is-solo):not(.is-expanded) .bm-row {
+    grid-template-columns: 2rem 4.25rem minmax(0, 1fr) 5rem minmax(0, 1fr) minmax(15rem, 1.1fr) 2rem;
+    grid-template-areas: "star when home score away odds tools";
+    align-items: center;
+    column-gap: 0.9rem;
+    row-gap: 0;
+    padding: 0.85rem 1.1rem;
+  }
+
+  .role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-when {
+    justify-content: flex-start;
+  }
+
+  .role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-side {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    text-align: left;
+  }
+
+  /* The home side reads towards the score: name, then crest. */
+  .role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-team:first-child .bm-side {
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+
+  .role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-side :is(.team-crest, .team-badge) {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+
+  .role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-team-name {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+
+  .role-player .bet-page .bm-match.is-vs:not(.is-solo) .bm-odds {
+    margin-top: 0;
+  }
+}
+
+/* ——— Overview (Përmbledhje) match cards in the bet page's VS style ———
+   The league on top, crests facing each other with the time over "VS" (or the score) between them, and the prices
+   as see-through pills with a › to the markets. */
+.role-player .player-top-event.is-vs {
+  gap: 0.75rem;
+  padding: 0.85rem 0.9rem 0.95rem;
+  border: 1px solid var(--hairline, var(--border));
+  border-radius: 24px;
+  background: linear-gradient(160deg, var(--surface-2, #171b10), var(--surface-1, #111409));
+  box-shadow: var(--player-card-shadow, 0 8px 24px rgb(0 0 0 / 22%));
+}
+
+.role-player .player-top-event.is-vs.is-live {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.role-player .player-top-event.is-vs:hover {
+  transform: none;
+}
+
+.role-player .player-top-event.is-vs .player-top-event-body {
+  display: grid;
+  gap: 0.7rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.role-player .player-top-event.is-vs .player-top-event-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.role-player .player-top-event.is-vs .player-top-event-league {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.player-top-vs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.5rem;
+}
+
+.player-top-vs-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  text-align: center;
+}
+
+.player-top-vs-side :is(.team-crest, .team-badge) {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 3.4rem;
+  height: 3.4rem;
+  padding: 0.15rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  object-fit: contain;
+  font-size: 1rem;
+}
+
+.player-top-vs-side .team-badge {
+  border-radius: 50%;
+  background: var(--surface-3, #1e2416);
+}
+
+.player-top-vs-name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.player-top-vs-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 4.5rem;
+  padding-top: 0.2rem;
+}
+
+.role-player .player-top-vs-mid .player-top-when {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.role-player .player-top-vs-mid .player-top-when time {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.role-player .player-top-vs-mid .player-top-when.is-live {
+  color: var(--accent);
+}
+
+.role-player .player-top-vs-label {
+  color: var(--muted);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.role-player .player-top-vs-score {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.player-top-vs-score span {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.player-top-vs-score.is-pending {
+  opacity: 0.6;
+}
+
+.role-player .player-top-event.is-vs .player-top-prices {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.role-player .player-top-event.is-vs button.player-top-pick,
+.role-player .player-top-event.is-vs .player-top-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.6rem;
+  min-height: 2.6rem;
+  border: 0.5px solid var(--hairline-strong, var(--border));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+}
+
+.role-player .player-top-event.is-vs button.player-top-pick {
+  flex: 1 1 0;
+  gap: 0.45rem;
+  padding: 0 0.6rem;
+  font-weight: 700;
+}
+
+.role-player .player-top-event.is-vs button.player-top-pick .odds-selection-name {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.role-player .player-top-event.is-vs .player-top-more {
+  flex: none;
+  width: 2.6rem;
+  text-decoration: none;
+}
+
+.role-player .player-top-event.is-vs button.player-top-pick:not(.is-selected):not(.is-locked):hover,
+.role-player .player-top-event.is-vs .player-top-more:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.role-player .player-top-event.is-vs button.player-top-pick.is-selected {
+  border-color: transparent;
+  background: linear-gradient(135deg, #e0fb6a, #a9d334);
+  color: #10160a;
+  box-shadow: 0 6px 18px rgb(170 220 40 / 25%);
+}
+
+.role-player .player-top-event.is-vs button.player-top-pick.is-selected .odds-selection-name {
+  color: #10160a;
+}
+
+/* The site-wide player button rule (a long :not() chain) and the light theme's inset line out-rank the card's pills:
+   keep them see-through with only the thin outline. */
+.role-player .player-top-event.is-vs button.player-top-pick:not(.is-selected),
+.role-player .player-top-event.is-vs .player-top-more {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.role-player .player-top-event.is-vs button.player-top-pick:not(.is-selected):not(.is-locked):hover,
+.role-player .player-top-event.is-vs .player-top-more:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent) !important;
+}
+
+.role-player .player-top-event.is-vs button.player-top-pick,
+.role-player .player-top-event.is-vs .player-top-more {
+  border-radius: 999px !important;
+}
+
+/* Overview "My bets": one rounded panel split in two, each half an icon tile, a label and a chevron over the figure. */
+.player-bets-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  border: 1px solid var(--hairline, var(--border));
+  border-radius: 24px;
+  background: linear-gradient(160deg, var(--surface-2, #171b10), var(--surface-1, #111409));
+  box-shadow: var(--player-card-shadow, 0 8px 24px rgb(0 0 0 / 22%));
+}
+
+.player-bets-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 1rem 1.05rem 1.1rem;
+  color: var(--text);
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.player-bets-stat + .player-bets-stat {
+  border-left: 1px solid var(--hairline, var(--border));
+}
+
+.player-bets-stat:hover {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.player-bets-top {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.55rem;
+}
+
+.player-bets-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.player-bets-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.player-bets-chevron {
+  flex: none;
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.role-player .player-bets-value {
+  color: var(--text);
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.role-player .player-bets-value.is-positive {
+  color: var(--positive, #4ade80);
+}
+
+.role-player .player-bets-value.is-negative {
+  color: var(--danger);
+}
+
+.player-bets-sub {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+@media (max-width: 380px) {
+  .player-bets-stat {
+    padding: 0.9rem 0.85rem 1rem;
+  }
+
+  .role-player .player-bets-value {
+    font-size: 1.25rem;
+  }
+}
+
+/* The label under the icon row, so "7 ditët e fundit" fits in full on phones. */
+.player-bets-top {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "icon chev"
+    "label label";
+  row-gap: 0.7rem;
+  margin-bottom: 0.15rem;
+}
+
+.player-bets-icon {
+  grid-area: icon;
+}
+
+.player-bets-chevron {
+  grid-area: chev;
+  justify-self: end;
+}
+
+.player-bets-label {
+  grid-area: label;
+  overflow: visible;
+  white-space: normal;
+}
+
+/* Desktop: toasts ("Bets placed" and the rest) start under the top bar, not over the notifications bell. */
+@media (min-width: 641px) {
+  .toast-stack {
+    top: calc(4.25rem + env(safe-area-inset-top));
+  }
+}
+
+/* ——— Matches of one league joined together (phones) ———
+   Two matches of a league one above the other fit together: the upper card's bottom dips down in the middle and the
+   lower card's top dips in under it, with an even dark line between (BetCardJoint in the bet page). The gap between
+   the cards is exactly the joint's (JOINT_GAP, 10 px), and the cards of a joined league get one flat colour and no
+   shadow, so the joint drawn over their edges matches them exactly. Wider screens keep plain cards. */
+.bm-joint {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .role-player .bet-page .bm-league:has(> .bm-match.is-joined) {
+    --joint-card: color-mix(in srgb, var(--surface-2, #171b10) 55%, var(--surface-1, #111409));
+    row-gap: 10px;
+  }
+
+  .role-player .bet-page .bm-league:has(> .bm-match.is-joined) > .bm-match.is-vs:not(.is-solo) {
+    position: relative;
+    background: var(--joint-card);
+    box-shadow: none;
+  }
+
+  /* The row-gap alone is the gap: no margin under a card the next one joins. */
+  .role-player .bet-page .bm-league > .bm-match.is-vs:not(.is-solo):has(+ .bm-match.is-joined) {
+    margin-bottom: 0;
+  }
+
+  .role-player .bet-page .bm-league > .bm-match.is-joined:not(.is-expanded) {
+    overflow: visible;
+  }
+
+  .role-player .bet-page .bm-match.is-joined:not(.is-page) > .bm-joint {
+    display: block;
+  }
+}
+
+/* Bet sections on phones: a ⋮ button at the end of the header. It is a native <select> laid invisibly over the dots,
+   so a tap opens the phone's own menu (the system list on iPhone). Wider screens keep the pill switch. */
+.bet-sections-menu {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .role-player .bet-page-head {
+    flex-wrap: nowrap;
+  }
+
+  .role-player .bet-page-head .bet-tabs {
+    display: none;
+  }
+
+  .role-player .bet-page-head .bet-sections-menu {
+    position: relative;
+    display: block;
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-left: auto;
+  }
+
+  .bet-sections-trigger {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    border: 1px solid var(--hairline, var(--border));
+    border-radius: 999px;
+    color: var(--text);
+    pointer-events: none;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .bet-sections-menu:focus-within .bet-sections-trigger {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+  }
+
+  /* The select covers the button and takes the tap; 16 px text keeps iPhone from zooming in on it. */
+  .role-player .bet-sections-menu select.bet-sections-select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: transparent;
+    font-size: 16px;
+    opacity: 0;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+  }
 }

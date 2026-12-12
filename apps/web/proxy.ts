@@ -60,9 +60,27 @@ const clerk = clerkMiddleware(
     if (isBackgroundRequest(request) && clientSignedIn(request)) {
       return new NextResponse(null, { status: 401, headers: { "cache-control": "no-store" } });
     }
+    // A page load from a browser whose Clerk cookie says it's signed in, still without a session here after Clerk's own
+    // renewal (its handshake runs before this): the session this browser holds is one the server can't accept. Plain
+    // /sign-in made a loop — Clerk on that page saw its active session and sent the Player straight back here. Marked
+    // `session=expired`, the sign-in page ends that session first and draws the form.
+    if (clientSignedIn(request)) {
+      const target = new URL("/sign-in", request.url);
+      target.searchParams.set("session", "expired");
+      target.searchParams.set("redirect_url", request.nextUrl.pathname + request.nextUrl.search);
+      const response = NextResponse.redirect(target, 307);
+      response.headers.set("cache-control", "no-store");
+      return response;
+    }
     return redirectToSignIn({ returnBackUrl: request.url });
   },
-  { authorizedParties: authorizedParties() },
+  {
+    authorizedParties: authorizedParties(),
+    // Session tokens live 60 s. Clerk's default leeway of 5 s refused tokens Clerk had just issued whenever the Worker's
+    // clock and Clerk's were a few seconds apart, so a signed-in Player read as signed out (401s, then the sign-in loop).
+    // The API allows 15 s for the same reason (apps/api/src/auth/clerk.service.ts).
+    clockSkewInMs: 30_000,
+  },
 );
 
 /**

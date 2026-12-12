@@ -91,8 +91,13 @@ export function HomeEventCard({ event, sport, showSport }: { event: OddsEvent; s
     router.push(href);
   }
 
+  const homeName = event.homeTeam ?? event.name;
+  const shownHome = pending ? pending.home : event.homeScore;
+  const shownAway = pending ? pending.away : event.awayScore;
+  const pendingTitle = pending ? t("Score not confirmed yet") : undefined;
+
   return (
-    <article className="player-top-event">
+    <article className={`player-top-event${event.awayTeam ? " is-vs" : ""}${playing ? " is-live" : ""}`}>
       <Link href={href} className="player-top-event-body">
         <div className="player-top-event-head">
           {event.leagueLogo ? <img className="league-crest" src={event.leagueLogo} alt="" /> : null}
@@ -102,34 +107,63 @@ export function HomeEventCard({ event, sport, showSport }: { event: OddsEvent; s
             {tl(event.league)}
           </span>
         </div>
-        <div className="player-top-event-main">
-          <div className={`player-top-when${playing ? " is-live" : ""}`}>
-            {playing ? <span className="live-dot" aria-hidden="true" /> : null}
-            {playing ? (
-              <span title={clockTitle(event, t)}>{liveClock(event, t)}</span>
-            ) : (
-              <time dateTime={event.startsAt}>
-                {dayLabel(event.startsAt, t)}
-                <span>{date(event.startsAt, MATCH_TIME)}</span>
-              </time>
-            )}
-          </div>
-          <div className="player-top-sides">
-            <span className="player-top-side">
-              <TeamCrest name={event.homeTeam ?? event.name} logo={event.homeLogo} />
-              <span>{event.homeTeam ?? event.name}</span>
-              {scored ? <strong className={`player-top-score${pending ? " is-pending" : ""}`} title={pending ? t("Score not confirmed yet") : undefined}>{pending ? pending.home : event.homeScore}</strong> : null}
+        {event.awayTeam ? (
+          // Two teams: crests facing each other, the time over "VS" (or the score) between them.
+          <div className="player-top-vs">
+            <span className="player-top-vs-side">
+              <TeamCrest name={homeName} logo={event.homeLogo} />
+              <span className="player-top-vs-name">{homeName}</span>
             </span>
-            {event.awayTeam ? (
-              <span className="player-top-side">
-                <TeamCrest name={event.awayTeam} logo={event.awayLogo} />
-                <span>{event.awayTeam}</span>
-                {scored ? <strong className={`player-top-score${pending ? " is-pending" : ""}`} title={pending ? t("Score not confirmed yet") : undefined}>{pending ? pending.away : event.awayScore}</strong> : null}
-                {scored && event.shootout ? <small className="player-top-shootout">{t("({home}–{away} pen)", { home: event.shootout.home, away: event.shootout.away })}</small> : null}
+            <span className="player-top-vs-mid">
+              <span className={`player-top-when${playing ? " is-live" : ""}`}>
+                {playing ? <span className="live-dot" aria-hidden="true" /> : null}
+                {playing ? (
+                  <span title={clockTitle(event, t)}>{liveClock(event, t)}</span>
+                ) : (
+                  <time dateTime={event.startsAt}>
+                    {dayLabel(event.startsAt, t)}
+                    <span>{date(event.startsAt, MATCH_TIME)}</span>
+                  </time>
+                )}
               </span>
-            ) : null}
+              {scored ? (
+                <strong className={`player-top-vs-score${pending ? " is-pending" : ""}`} title={pendingTitle}>
+                  {shownHome}
+                  <span aria-hidden="true">–</span>
+                  {shownAway}
+                </strong>
+              ) : (
+                <strong className="player-top-vs-label">VS</strong>
+              )}
+              {scored && event.shootout ? <small className="player-top-shootout">{t("({home}–{away} pen)", { home: event.shootout.home, away: event.shootout.away })}</small> : null}
+            </span>
+            <span className="player-top-vs-side">
+              <TeamCrest name={event.awayTeam} logo={event.awayLogo} />
+              <span className="player-top-vs-name">{event.awayTeam}</span>
+            </span>
           </div>
-        </div>
+        ) : (
+          <div className="player-top-event-main">
+            <div className={`player-top-when${playing ? " is-live" : ""}`}>
+              {playing ? <span className="live-dot" aria-hidden="true" /> : null}
+              {playing ? (
+                <span title={clockTitle(event, t)}>{liveClock(event, t)}</span>
+              ) : (
+                <time dateTime={event.startsAt}>
+                  {dayLabel(event.startsAt, t)}
+                  <span>{date(event.startsAt, MATCH_TIME)}</span>
+                </time>
+              )}
+            </div>
+            <div className="player-top-sides">
+              <span className="player-top-side">
+                <TeamCrest name={homeName} logo={event.homeLogo} />
+                <span>{homeName}</span>
+                {scored ? <strong className={`player-top-score${pending ? " is-pending" : ""}`} title={pendingTitle}>{shownHome}</strong> : null}
+              </span>
+            </div>
+          </div>
+        )}
       </Link>
       {selections.length > 0 ? (
         <div className={`player-top-prices has-${selections.length}`}>
@@ -167,6 +201,13 @@ export function HomeEventCard({ event, sport, showSport }: { event: OddsEvent; s
               </button>
             );
           })}
+          {event.awayTeam ? (
+            <Link href={href} className="player-top-more" aria-label={t("More markets")}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </Link>
+          ) : null}
         </div>
       ) : null}
     </article>
